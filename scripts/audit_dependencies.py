@@ -96,10 +96,9 @@ def main() -> int:
             requirements.write_text(export.stdout)
             audit = subprocess.run(
                 [
-                    "uv",
-                    "run",
-                    "--locked",
-                    "pip-audit",
+                    sys.executable,
+                    "-m",
+                    "pip_audit",
                     "--requirement",
                     str(requirements),
                     "--require-hashes",
