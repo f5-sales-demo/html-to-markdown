@@ -7,6 +7,7 @@ import datetime
 import hashlib
 import importlib.util
 import json
+
 # Trusted pinned argv; shell execution is never enabled.
 import subprocess  # nosec B404
 import sys
@@ -16,7 +17,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
 
-from manual_probe_transport import ProbeOptions, ProbeRequest, read_probe
+from manual_probe_transport import ProbeOptions, ProbeRequest, ProbeUnavailable, read_probe
 
 
 def load_controller(path: Path, source_sha256: str) -> ModuleType:
@@ -68,14 +69,17 @@ def bind_probe_transport(
         request = ProbeRequest(
             controller.TRANSPORT, controller.HOST, controller.PROBE, source_sha256
         )
-        observed = read_probe(
-            request,
-            journal,
-            ProbeOptions(
-                timeout=90, run=run or subprocess.run, sleep=sleep or time.sleep, report=report
-            ),
+        options = ProbeOptions(
+            timeout=90, run=run or subprocess.run, sleep=sleep or time.sleep, report=report
         )
-        return json.dumps(observed, sort_keys=True).encode()
+        while True:
+            try:
+                observed = read_probe(request, journal, options)
+            except ProbeUnavailable:
+                report("awaiting_ubuntu_transport_recovery", attempts_in_completed_round=3)
+                options.sleep(60)
+            else:
+                return json.dumps(observed, sort_keys=True).encode()
 
     controller.remote = remote
     controller.manual_probe_transport_bound = True

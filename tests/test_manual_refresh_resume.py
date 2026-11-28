@@ -116,3 +116,27 @@ def test_bound_controller_guard_methods_and_journals_are_preserved(tmp_path):
     assert instance.main is main and instance.save is save
     assert before == {p: p.read_bytes() for p in before}
     prior.assert_not_called()
+
+
+def test_exhausted_observation_round_waits_and_recovers_in_the_same_manual_owner(tmp_path):
+    instance, prior, pin = controller(tmp_path)
+    failure = b"safe-ssh-exec: ssh: connect to host 192.0.2.10 port 22: Operation timed out\n"
+    run = Mock(
+        side_effect=[subprocess.CompletedProcess([], 78, b"", failure)] * 3
+        + [subprocess.CompletedProcess([], 0, b'{"received":61}', b"")]
+    )
+    sleep = Mock()
+    bind_probe_transport(instance, pin, tmp_path / "journal", run=run, sleep=sleep)
+    assert json.loads(instance.remote("python3", "-c", instance.PROBE)) == {"received": 61}
+    assert run.call_count == 4
+    assert [call.args[0] for call in sleep.call_args_list] == [15, 30, 60]
+    prior.assert_not_called()
+    records = [
+        json.loads(p.read_bytes()) for p in (tmp_path / "journal").glob("*/attempt.private.json")
+    ]
+    assert len(records) == 3
+    assert [v["attempt"] for v in sorted(records, key=lambda x: x["attempt"])] == [1, 2, 3]
+    assert any(
+        call.args[1]["state"] == "awaiting_ubuntu_transport_recovery"
+        for call in instance.save.call_args_list
+    )
