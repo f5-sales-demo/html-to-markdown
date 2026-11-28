@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+
 # Trusted pinned argv; shell execution is never enabled.
 import subprocess  # nosec B404
 import time
