@@ -3,9 +3,11 @@
 The controller finishes a manually initiated fixed inventory under issue 155.
 It does not discover new URLs, assemble publication after each batch, or start
 recurring collection. Source worklist completion and publication acceptance are
-separate states.
+separate states. The orchestration script stays outside the installed processor
+package so the existing independently verified source/model executor keeps its
+complete controller digest. The script itself is independently digest-pinned.
 
-Run `python -m html_to_markdown.finite_review` on Ubuntu with absolute
+Run `python scripts/finite_source_review.py` on Ubuntu with absolute
 `--worker-root`, `--queue-root`, `--inference-queue`, and `--output` paths.
 Supply exactly four `--cohort capture-.../source-id` values identifying existing
 worker-exported captures. `--freeze-only` pins these inventories without changing
@@ -14,7 +16,8 @@ candidate identities, and collector binding digests remain fixed on restart.
 No copies of source captures or model journals are needed.
 
 The controller acquires both its own lock and the original worker lock before
-preparation and requires the existing confirmed Mac/Ubuntu policy cohort. A busy owner exits with status 75. `--wait-for-owner` waits up to
+preparation and requires the existing confirmed Mac/Ubuntu policy cohort
+and current protected-main policy/code verification. A busy owner exits with status 75. `--wait-for-owner` waits up to
 `--owner-wait-seconds` (1800 seconds by default) without signaling the owner.
 The existing 40 GiB `/data` capacity command gates a new run. Keep Ubuntu timers
 and the Mac inference agent in manual mode. Explicitly run the existing Mac

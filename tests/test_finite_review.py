@@ -1,12 +1,18 @@
 """A fixed refresh cannot silently rediscover, repeat, or approve exceptions."""
 
+import importlib.util
 import json
 import sys
 from pathlib import Path
 
 import pytest
 
-from html_to_markdown import finite_review as finite
+SPEC = importlib.util.spec_from_file_location(
+    "finite_source_review", Path(__file__).parents[1] / "scripts/finite_source_review.py"
+)
+assert SPEC is not None and SPEC.loader is not None
+finite = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(finite)
 
 
 def write(path: Path, value: dict) -> None:
@@ -175,6 +181,7 @@ def corpus(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path,
         )
         write(directory / "review/review-inventory.json", {"documents": entries})
         write(queue / cohort / "capture-binding.json", {"source": source})
+    monkeypatch.setattr(finite, "require_current_policy", lambda *args: "protected-main")
     monkeypatch.setattr(finite, "prepare_reviews", lambda *args: {})
     monkeypatch.setattr(finite, "seed_review_batch", lambda *args, **kwargs: {})
 
@@ -340,3 +347,15 @@ def test_changed_policy_cannot_rebind_frozen_source_reviews(
     monkeypatch.setattr(finite, "policy_pins", lambda: {"curation_sha256": "b" * 64})
     with pytest.raises(ValueError, match="changed"):
         finite.freeze(*corpus)
+
+
+def test_upstream_policy_failure_stops_before_review(
+    corpus: tuple, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def incompatible(*args: object) -> None:
+        raise ValueError("upstream policy requires compatible software")
+
+    monkeypatch.setattr(finite, "require_current_policy", incompatible, raising=False)
+    monkeypatch.setattr(finite, "run_reviews", lambda *args, **kwargs: {})
+    with pytest.raises(ValueError, match="compatible"):
+        finite.run_fixed_reviews(*corpus)

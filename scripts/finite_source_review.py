@@ -18,21 +18,26 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from .content_inventory import atomic_private
-from .content_policy import load_content_policy
-from .cross_queue_reviews import seed_review_batch
-from .curation import json_bytes, load_curation_policy
-from .enrichment.model_policy import POLICY_VERSION
-from .models import utc_now
-from .operation_mode import operation_mode
-from .policy_activation import require_active_cohort
-from .reference_repair_inputs import safe_file
-from .review_priorities import ReviewPriorities, select_records
-from .source_delivery import receive_source_tree, reject_linked_path, source_destination
-from .source_inputs import seal_source
-from .source_review import review_context_digest
-from .source_review_jobs import prepare_reviews, run_reviews
-from .urls import SOURCE_ROOTS
+from html_to_markdown.content_inventory import atomic_private
+from html_to_markdown.content_policy import load_content_policy
+from html_to_markdown.cross_queue_reviews import seed_review_batch
+from html_to_markdown.curation import json_bytes, load_curation_policy
+from html_to_markdown.enrichment.model_policy import POLICY_VERSION
+from html_to_markdown.models import utc_now
+from html_to_markdown.operation_mode import operation_mode
+from html_to_markdown.policy_activation import require_active_cohort
+from html_to_markdown.policy_transport import policy_repository, require_current_policy
+from html_to_markdown.reference_repair_inputs import safe_file
+from html_to_markdown.review_priorities import ReviewPriorities, select_records
+from html_to_markdown.source_delivery import (
+    receive_source_tree,
+    reject_linked_path,
+    source_destination,
+)
+from html_to_markdown.source_inputs import seal_source
+from html_to_markdown.source_review import review_context_digest
+from html_to_markdown.source_review_jobs import prepare_reviews, run_reviews
+from html_to_markdown.urls import SOURCE_ROOTS
 
 BATCH_SIZE = 8
 
@@ -202,6 +207,7 @@ def run_fixed_reviews(
 ) -> dict[str, Any]:
     with owned_lock(output / "controller.lock"), owned_lock(worker / "worker.lock"):
         require_active_cohort()
+        require_current_policy(policy_repository())
         manifest = freeze(worker, queue, output, cohorts)
         state_path = output / "review-state.private.json"
         state: dict[str, Any] = (
