@@ -290,6 +290,7 @@ def test_main_refuses_live_owner_without_starting_duplicate(
     worker, queue, output, _ = corpus
     monkeypatch.setattr(finite.platform, "system", lambda: "Linux")
     monkeypatch.setattr(finite, "operation_mode", lambda path: "manual")
+    monkeypatch.setenv("HTML_TO_MARKDOWN_INFERENCE_QUEUE", str(queue / "inference"))
     capacity_calls = []
     monkeypatch.setattr(
         finite.subprocess, "run", lambda command, **kwargs: capacity_calls.append(command)
