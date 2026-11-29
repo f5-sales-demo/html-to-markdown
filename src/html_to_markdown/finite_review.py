@@ -19,10 +19,13 @@ from pathlib import Path
 from typing import Any
 
 from .content_inventory import atomic_private
+from .content_policy import load_content_policy
 from .cross_queue_reviews import seed_review_batch
-from .curation import json_bytes
+from .curation import json_bytes, load_curation_policy
+from .enrichment.model_policy import POLICY_VERSION
 from .models import utc_now
 from .operation_mode import operation_mode
+from .policy_activation import require_active_cohort
 from .reference_repair_inputs import safe_file
 from .review_priorities import ReviewPriorities, select_records
 from .source_delivery import receive_source_tree, reject_linked_path, source_destination
@@ -135,6 +138,16 @@ def dispositions(capture: Path, review: Path, *, verified: bool = False) -> list
     return result
 
 
+def policy_pins() -> dict[str, Any]:
+    api = load_content_policy()
+    return {
+        "curation_sha256": load_curation_policy().sha256,
+        "api_policy_sha256": api.policy_digest,
+        "api_catalog_sha256": api.catalog_digest,
+        "model_policy_version": POLICY_VERSION,
+    }
+
+
 def freeze(worker: Path, queue: Path, output: Path, cohorts: list[str]) -> dict[str, Any]:
     sources = {}
     for cohort in cohorts:
@@ -167,6 +180,7 @@ def freeze(worker: Path, queue: Path, output: Path, cohorts: list[str]) -> dict[
         "worker_root": str(worker),
         "queue_root": str(queue),
         "review_context_sha256": review_context_digest(),
+        "policy": policy_pins(),
         "controller_sha256": file_digest(Path(__file__)),
         "sources": sources,
         "batch_size": BATCH_SIZE,
@@ -187,6 +201,7 @@ def run_fixed_reviews(
     worker: Path, queue: Path, output: Path, cohorts: list[str]
 ) -> dict[str, Any]:
     with owned_lock(output / "controller.lock"), owned_lock(worker / "worker.lock"):
+        require_active_cohort()
         manifest = freeze(worker, queue, output, cohorts)
         state_path = output / "review-state.private.json"
         state: dict[str, Any] = (

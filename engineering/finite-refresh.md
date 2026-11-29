@@ -9,12 +9,12 @@ Run `python -m html_to_markdown.finite_review` on Ubuntu with absolute
 `--worker-root`, `--queue-root`, `--inference-queue`, and `--output` paths.
 Supply exactly four `--cohort capture-.../source-id` values identifying existing
 worker-exported captures. `--freeze-only` pins these inventories without changing
-source review state. The source review context, controller bytes, complete
+source review state. The source review context, current curation/API/model policy digests, controller bytes, complete
 candidate identities, and collector binding digests remain fixed on restart.
 No copies of source captures or model journals are needed.
 
 The controller acquires both its own lock and the original worker lock before
-preparation. A busy owner exits with status 75. `--wait-for-owner` waits up to
+preparation and requires the existing confirmed Mac/Ubuntu policy cohort. A busy owner exits with status 75. `--wait-for-owner` waits up to
 `--owner-wait-seconds` (1800 seconds by default) without signaling the owner.
 The existing 40 GiB `/data` capacity command gates a new run. Keep Ubuntu timers
 and the Mac inference agent in manual mode. Explicitly run the existing Mac

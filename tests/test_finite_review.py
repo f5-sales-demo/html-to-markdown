@@ -330,3 +330,13 @@ def test_restart_rejects_worklist_expansion(corpus: tuple, monkeypatch: pytest.M
     )
     with pytest.raises(ValueError, match="outside frozen"):
         finite.run_fixed_reviews(*corpus)
+
+
+def test_changed_policy_cannot_rebind_frozen_source_reviews(
+    corpus: tuple, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(finite, "policy_pins", lambda: {"curation_sha256": "a" * 64}, raising=False)
+    finite.freeze(*corpus)
+    monkeypatch.setattr(finite, "policy_pins", lambda: {"curation_sha256": "b" * 64})
+    with pytest.raises(ValueError, match="changed"):
+        finite.freeze(*corpus)
