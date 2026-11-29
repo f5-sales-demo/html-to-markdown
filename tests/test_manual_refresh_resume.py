@@ -140,3 +140,71 @@ def test_exhausted_observation_round_waits_and_recovers_in_the_same_manual_owner
         call.args[1]["state"] == "awaiting_ubuntu_transport_recovery"
         for call in instance.save.call_args_list
     )
+
+
+def test_disconnect_recovery_preserves_original_controller_and_restart_custody(tmp_path):
+    instance, prior, pin = controller(tmp_path)
+    instance.main = Mock()
+    original_main = instance.main
+    custody = tmp_path / "native-restart-attempts.private.json"
+    captures = tmp_path / "fixed-capture-inputs.private.json"
+    custody.write_bytes(b'{"attempts_without_progress":4,"metric":{"received":60}}')
+    captures.write_bytes(b'{"source":"unchanged"}')
+    original = {p: p.read_bytes() for p in [custody, captures]}
+    failure = (
+        b"Read from remote host 192.0.2.10: Can't assign requested address\r\n"
+        b"client_loop: send disconnect: Broken pipe\r\n"
+    )
+    run = Mock(
+        side_effect=[
+            subprocess.CompletedProcess([], 255, b"partial", failure),
+            subprocess.CompletedProcess([], 0, b'{"received":61}', b""),
+        ]
+    )
+    sleep = Mock()
+    bind_probe_transport(instance, pin, tmp_path / "journal", run=run, sleep=sleep)
+    assert json.loads(instance.remote("python3", "-c", instance.PROBE)) == {"received": 61}
+    assert run.call_count == 2
+    prior.assert_not_called()
+    sleep.assert_called_once_with(15)
+    assert instance.main is original_main and tmp_path == instance.HERE
+    original_main.assert_not_called()
+    assert original == {p: p.read_bytes() for p in original}
+    assert failure in [p.read_bytes() for p in (tmp_path / "journal").glob("*/stderr.private.bin")]
+
+
+def test_disconnect_round_waits_and_recovers_without_restarting_the_owner(tmp_path):
+    instance, prior, pin = controller(tmp_path)
+    failure = (
+        b"Read from remote host 192.0.2.10: Can't assign requested address\n"
+        b"client_loop: send disconnect: Broken pipe\n"
+    )
+    run = Mock(
+        side_effect=[subprocess.CompletedProcess([], 255, b"", failure)] * 3
+        + [subprocess.CompletedProcess([], 0, b'{"received":61}', b"")]
+    )
+    sleep = Mock()
+    bind_probe_transport(instance, pin, tmp_path / "journal", run=run, sleep=sleep)
+    assert json.loads(instance.remote("python3", "-c", instance.PROBE)) == {"received": 61}
+    assert run.call_count == 4
+    assert [c.args[0] for c in sleep.call_args_list] == [15, 30, 60]
+    prior.assert_not_called()
+    records = [
+        json.loads(p.read_bytes()) for p in (tmp_path / "journal").glob("*/attempt.private.json")
+    ]
+    assert len(records) == 3 and {r["exit_code"] for r in records} == {255}
+
+
+def test_uncertain_mutation_with_disconnect_evidence_is_dispatched_once(tmp_path):
+    instance, prior, pin = controller(tmp_path)
+    prior.side_effect = RuntimeError(
+        "Read from remote host 192.0.2.10: Can't assign requested address\n"
+        "client_loop: send disconnect: Broken pipe\n"
+    )
+    run = Mock()
+    bind_probe_transport(instance, pin, tmp_path / "journal", run=run)
+    args = ("systemctl", "--user", "--no-block", "start", "existing.service")
+    with pytest.raises(RuntimeError, match="Broken pipe"):
+        instance.remote(*args)
+    prior.assert_called_once_with(*args)
+    run.assert_not_called()

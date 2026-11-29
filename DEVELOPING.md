@@ -44,7 +44,8 @@ uv run --with pylint==4.0.6 pylint --rcfile=.python-lint src/html_to_markdown/me
 
 The dependency audit exports all runtime and development dependencies from `uv.lock`
 with exact versions and distribution hashes, applies platform markers, and requires
-one complete audit result per active dependency. Skipped, missing or vulnerable
+one complete audit result per active dependency. It runs pip-audit with the invoking
+Python interpreter and preserves existing project environments without synchronization. Skipped, missing or vulnerable
 dependencies fail the check. The local project is checked by the source security
 tools above; it is not queried as a third-party PyPI package.
 
@@ -650,6 +651,15 @@ preserving all current source transactions, attempts, and credential routing.
 Complete the current job with resumable one-shot workers. At completion, retire
 job-owned registrations and controllers. Keep CI, required review, immutable
 release, and receipt-bound deployment workflows available.
+
+Qualified manual controllers retry only their exact digest-pinned read probes.
+The canonical transport recognizes complete SSH connection-break diagnostics,
+including exit 255 with the paired "Can't assign requested address" and
+"client_loop: send disconnect: Broken pipe" messages. Each burst has at most three
+attempts and preserves both partial streams privately. The wrapper visibly waits
+after exhaustion and resumes observation with the same controller and custody.
+Mixed authorization or guard diagnostics and malformed JSON still fail. Service
+and worker mutations retain one dispatch even when a connection breaks.
 
 ### Repeated source validation provenance
 

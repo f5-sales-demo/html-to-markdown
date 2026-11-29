@@ -71,7 +71,11 @@ def _transient(status: int, stderr: bytes) -> bool:
         connection
         + rb"|(?:kex_exchange_identification: )?Connection (?:reset(?: by peer)?|closed(?: by [^\r\n]+)?|timed out(?: during banner exchange)?)"
     )
-    return re.fullmatch(rb"(?:" + direct + rb")\r?\n?", stderr) is not None
+    disconnected = (
+        rb"Read from remote host [^\s\x00]+: Can't assign requested address\r?\n"
+        rb"client_loop: send disconnect: Broken pipe"
+    )
+    return re.fullmatch(rb"(?:" + direct + rb"|" + disconnected + rb")\r?\n?", stderr) is not None
 
 
 def _sync_directory(directory: Path) -> None:
