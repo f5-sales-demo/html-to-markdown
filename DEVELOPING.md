@@ -44,7 +44,8 @@ uv run --with pylint==4.0.6 pylint --rcfile=.python-lint src/html_to_markdown/me
 
 The dependency audit exports all runtime and development dependencies from `uv.lock`
 with exact versions and distribution hashes, applies platform markers, and requires
-one complete audit result per active dependency. Skipped, missing or vulnerable
+one complete audit result per active dependency. It runs pip-audit with the invoking
+Python interpreter and preserves existing project environments without synchronization. Skipped, missing or vulnerable
 dependencies fail the check. The local project is checked by the source security
 tools above; it is not queried as a third-party PyPI package.
 
