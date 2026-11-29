@@ -28,7 +28,7 @@ from html_to_markdown.operation_mode import operation_mode
 from html_to_markdown.policy_activation import require_active_cohort
 from html_to_markdown.policy_transport import policy_repository, require_current_policy
 from html_to_markdown.reference_repair_inputs import safe_file
-from html_to_markdown.review_priorities import ReviewPriorities, select_records
+from html_to_markdown.review_priorities import ReviewPriorities, load_priorities, select_records
 from html_to_markdown.source_delivery import (
     receive_source_tree,
     reject_linked_path,
@@ -153,7 +153,13 @@ def policy_pins() -> dict[str, Any]:
     }
 
 
-def freeze(worker: Path, queue: Path, output: Path, cohorts: list[str]) -> dict[str, Any]:
+def freeze(
+    worker: Path,
+    queue: Path,
+    output: Path,
+    cohorts: list[str],
+    priorities: ReviewPriorities | None = None,
+) -> dict[str, Any]:
     sources = {}
     for cohort in cohorts:
         relative = Path(cohort)
@@ -186,6 +192,13 @@ def freeze(worker: Path, queue: Path, output: Path, cohorts: list[str]) -> dict[
         "queue_root": str(queue),
         "review_context_sha256": review_context_digest(),
         "policy": policy_pins(),
+        "review_priorities": {
+            "identities": sorted(priorities.identities),
+            "urls": sorted(priorities.urls),
+            "sha256": priorities.sha256,
+        }
+        if priorities
+        else None,
         "controller_sha256": file_digest(Path(__file__)),
         "sources": sources,
         "batch_size": BATCH_SIZE,
@@ -203,12 +216,17 @@ def freeze(worker: Path, queue: Path, output: Path, cohorts: list[str]) -> dict[
 # Keep the original review and independent source-return transaction in one checkpoint scope.
 # pylint: disable-next=too-many-locals,too-many-statements
 def run_fixed_reviews(
-    worker: Path, queue: Path, output: Path, cohorts: list[str]
+    worker: Path,
+    queue: Path,
+    output: Path,
+    cohorts: list[str],
+    priorities: ReviewPriorities | None = None,
 ) -> dict[str, Any]:
     with owned_lock(output / "controller.lock"), owned_lock(worker / "worker.lock"):
         require_active_cohort()
         require_current_policy(policy_repository())
-        manifest = freeze(worker, queue, output, cohorts)
+        manifest = freeze(worker, queue, output, cohorts, priorities)
+        ranking = priorities or ReviewPriorities()
         state_path = output / "review-state.private.json"
         state: dict[str, Any] = (
             read_json(state_path) if state_path.exists() else {"sources": {}, "batches": 0}
@@ -238,24 +256,25 @@ def run_fixed_reviews(
                     planned = current["pending_batch"]
                 else:
                     planned = [
-                        entry["identity"] for entry in next_batch(review, identities, visited)
+                        entry["identity"]
+                        for entry in next_batch(review, identities, visited, ranking)
                     ]
                 if not planned:
                     break
                 current["pending_batch"] = planned
                 state.update(at=utc_now(), state="reviewing", publication_complete=False)
                 save_json(state_path, state)
-                priorities = ReviewPriorities(identities=frozenset(planned))
+                batch_priorities = ReviewPriorities(identities=frozenset(planned))
                 seed_review_batch(
-                    capture, review, worker, limit=len(planned), priorities=priorities
+                    capture, review, worker, limit=len(planned), priorities=batch_priorities
                 )
                 eligible = [
                     path
-                    for path in select_records(review, len(identities), priorities)
+                    for path in select_records(review, len(identities), batch_priorities)
                     if read_json(path)["item"]["identity"] in planned
                 ]
                 if eligible:
-                    selected = select_records(review, len(eligible), priorities)
+                    selected = select_records(review, len(eligible), batch_priorities)
                     if set(selected) != set(eligible):
                         raise ValueError("bounded source batch escaped frozen selection")
                     run_reviews(
@@ -264,7 +283,7 @@ def run_fixed_reviews(
                         phase="all",
                         journal=worker / "journal",
                         limit=len(eligible),
-                        priorities=priorities,
+                        priorities=batch_priorities,
                     )
                 visited.update(planned)
                 current.update(visited=sorted(visited), pending_batch=[])
@@ -320,6 +339,8 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--cohort", action="append", required=True)
     parser.add_argument("--freeze-only", action="store_true")
+    parser.add_argument("--priority-input", type=Path)
+    parser.add_argument("--priority-sha256")
     parser.add_argument("--wait-for-owner", action="store_true")
     parser.add_argument("--owner-wait-seconds", type=float, default=1800)
     args = parser.parse_args()
@@ -333,10 +354,17 @@ def main() -> None:
         parser.error("fixed review requires manual operation mode")
     if args.owner_wait_seconds <= 0:
         parser.error("owner wait must be positive")
+    if bool(args.priority_input) != bool(args.priority_sha256):
+        parser.error("review priority input requires its exact digest")
+    priorities = (
+        load_priorities(args.priority_input, expected_sha256=args.priority_sha256)
+        if args.priority_input
+        else None
+    )
     os.environ["HTML_TO_MARKDOWN_INFERENCE_QUEUE"] = str(args.inference_queue)
     os.umask(0o077)
     if args.freeze_only:
-        result = freeze(args.worker_root, args.queue_root, args.output, args.cohort)
+        result = freeze(args.worker_root, args.queue_root, args.output, args.cohort, priorities)
         print(
             json.dumps(
                 {
@@ -355,7 +383,9 @@ def main() -> None:
                 capture_output=True,
                 timeout=30,
             )  # nosec B603
-            result = run_fixed_reviews(args.worker_root, args.queue_root, args.output, args.cohort)
+            result = run_fixed_reviews(
+                args.worker_root, args.queue_root, args.output, args.cohort, priorities
+            )
         except BlockingIOError:
             print(
                 json.dumps(

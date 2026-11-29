@@ -360,3 +360,24 @@ def test_upstream_policy_failure_stops_before_review(
     monkeypatch.setattr(finite, "run_reviews", lambda *args, **kwargs: {})
     with pytest.raises(ValueError, match="compatible"):
         finite.run_fixed_reviews(*corpus)
+
+
+def test_protected_priorities_precede_other_published_work(source: tuple[Path, Path]) -> None:
+    _, review = source
+    protected = "community-f5-com:t/18"
+    batch = finite.next_batch(
+        review,
+        {"community-f5-com:t/" + str(n) for n in range(19)},
+        set(),
+        finite.ReviewPriorities(identities=frozenset({protected})),
+    )
+    assert batch[0]["identity"] == protected
+    assert len(batch) == 8
+
+
+def test_priority_changes_reject_frozen_restart(corpus: tuple) -> None:
+    first = finite.ReviewPriorities(identities=frozenset({"community-f5-com:t/1"}))
+    changed = finite.ReviewPriorities(identities=frozenset({"community-f5-com:t/2"}))
+    finite.freeze(*corpus, priorities=first)
+    with pytest.raises(ValueError, match="changed"):
+        finite.freeze(*corpus, priorities=changed)

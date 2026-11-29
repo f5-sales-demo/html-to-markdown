@@ -13,7 +13,10 @@ Supply exactly four `--cohort capture-.../source-id` values identifying existing
 worker-exported captures. `--freeze-only` pins these inventories without changing
 source review state. The source review context, current curation/API/model policy digests, controller bytes, complete
 candidate identities, and collector binding digests remain fixed on restart.
-No copies of source captures or model journals are needed.
+No copies of source captures or model journals are needed. Optional
+`--priority-input` and `--priority-sha256` reuse the existing bounded priority
+format, pin scheduling to the fixed inputs, and let protected regression articles
+advance first without changing admission or granting another attempt.
 
 The controller acquires both its own lock and the original worker lock before
 preparation and requires the existing confirmed Mac/Ubuntu policy cohort
