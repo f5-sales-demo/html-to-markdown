@@ -154,6 +154,98 @@ class Transport(unittest.TestCase):
         record = json.loads(next(self.journal.glob("*/attempt.private.json")).read_bytes())
         self.assertEqual(record["kind"], "execution_failed")
 
+    def test_existing_connection_disconnect_recovers_both_line_endings(self):
+        for newline in [b"\n", b"\r\n"]:
+            with self.subTest(newline=newline):
+                self.sleep.reset_mock()
+                failure = (
+                    b"Read from remote host 192.0.2.10: Can't assign requested address"
+                    + newline
+                    + b"client_loop: send disconnect: Broken pipe"
+                    + newline
+                )
+                run = Mock(
+                    side_effect=[
+                        subprocess.CompletedProcess([], 255, b"partial observation", failure),
+                        subprocess.CompletedProcess([], 0, b'{"fresh":true}', b""),
+                    ]
+                )
+                self.assertEqual(self.call(run), {"fresh": True})
+                self.assertEqual(run.call_count, 2)
+                self.sleep.assert_called_once_with(15)
+                self.assertEqual(run.call_args_list[0].args, run.call_args_list[1].args)
+                self.assertIn(
+                    failure, [p.read_bytes() for p in self.journal.glob("*/stderr.private.bin")]
+                )
+                self.assertIn(
+                    b"partial observation",
+                    [p.read_bytes() for p in self.journal.glob("*/stdout.private.bin")],
+                )
+                self.assertTrue(
+                    all((p.stat().st_mode & 0o777) == 0o600 for p in self.journal.glob("*/*"))
+                )
+
+    def test_existing_disconnect_exhausts_three_attempts_then_can_recover(self):
+        failure = (
+            b"Read from remote host 192.0.2.10: Can't assign requested address\r\n"
+            b"client_loop: send disconnect: Broken pipe\r\n"
+        )
+        run = Mock(return_value=subprocess.CompletedProcess([], 255, b"partial", failure))
+        with self.assertRaises(ProbeUnavailable):
+            self.call(run)
+        self.assertEqual(run.call_count, 3)
+        self.assertEqual([c.args[0] for c in self.sleep.call_args_list], [15, 30])
+        records = [json.loads(p.read_bytes()) for p in self.journal.glob("*/attempt.private.json")]
+        self.assertEqual(len(records), 3)
+        self.assertEqual({r["kind"] for r in records}, {"command_failed"})
+        self.assertEqual({r["exit_code"] for r in records}, {255})
+        self.assertEqual(len({r["request_sha256"] for r in records}), 1)
+        self.assertTrue(
+            all(p.read_bytes() == failure for p in self.journal.glob("*/stderr.private.bin"))
+        )
+        recovered = Mock(return_value=subprocess.CompletedProcess([], 0, b'{"fresh":true}', b""))
+        self.assertEqual(self.call(recovered), {"fresh": True})
+        self.assertEqual(len(list(self.journal.glob("*/attempt.private.json"))), 3)
+
+    def test_disconnect_frame_cannot_hide_other_faults(self):
+        first = b"Read from remote host 192.0.2.10: Can't assign requested address\r\n"
+        second = b"client_loop: send disconnect: Broken pipe\r\n"
+        failure = first + second
+        cases = [
+            (78, failure),
+            (1, failure),
+            (255, first),
+            (255, second),
+            (255, failure + b"Permission denied\r\n"),
+            (255, b"Permission denied\r\n" + failure),
+            (255, failure.replace(b"Broken pipe", b"Permission denied")),
+            (255, failure.replace(b"192.0.2.10", b"invalid\x00address")),
+        ]
+        for status, stderr in cases:
+            with self.subTest(status=status, stderr=stderr):
+                run = Mock(return_value=subprocess.CompletedProcess([], status, b"", stderr))
+                with self.assertRaises(ProbeTransportError):
+                    self.call(run)
+                self.assertEqual(run.call_count, 1)
+
+    def test_disconnect_recovery_does_not_retry_a_malformed_response(self):
+        failure = (
+            b"Read from remote host 192.0.2.10: Can't assign requested address\n"
+            b"client_loop: send disconnect: Broken pipe\n"
+        )
+        run = Mock(
+            side_effect=[
+                subprocess.CompletedProcess([], 255, b"", failure),
+                subprocess.CompletedProcess([], 0, b'{"adopted":', b""),
+            ]
+        )
+        with self.assertRaises(ProbeTransportError):
+            self.call(run)
+        self.assertEqual(run.call_count, 2)
+        self.sleep.assert_called_once_with(15)
+        records = [json.loads(p.read_bytes()) for p in self.journal.glob("*/attempt.private.json")]
+        self.assertEqual({r["kind"] for r in records}, {"command_failed", "invalid_response"})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -643,6 +643,15 @@ Complete the current job with resumable one-shot workers. At completion, retire
 job-owned registrations and controllers. Keep CI, required review, immutable
 release, and receipt-bound deployment workflows available.
 
+Qualified manual controllers retry only their exact digest-pinned read probes.
+The canonical transport recognizes complete SSH connection-break diagnostics,
+including exit 255 with the paired "Can't assign requested address" and
+"client_loop: send disconnect: Broken pipe" messages. Each burst has at most three
+attempts and preserves both partial streams privately. The wrapper visibly waits
+after exhaustion and resumes observation with the same controller and custody.
+Mixed authorization or guard diagnostics and malformed JSON still fail. Service
+and worker mutations retain one dispatch even when a connection breaks.
+
 ### Repeated source validation provenance
 
 Oversized source-validation requests may use source-provenance-projection/1 to
