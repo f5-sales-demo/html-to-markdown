@@ -22,6 +22,17 @@ Every changed snapshot dispatches the repository's own Pages workflow. The
 project site receives the exact protected-main content commit from its caller;
 it never resolves a floating release or content branch.
 
+## Inference result transport
+
+Manual Mac result returns stage each private archive outside the global broker lock.
+The CLI pipe fails after 120 seconds without incoming bytes, preserving its partial
+archive and the existing claim. Completed uploads reacquire the lock and verify
+unchanged ownership, executor, request bytes and invalidation state before replay
+and atomic acknowledgment. Concurrent matching retries return the same verified
+receipt. Transport failure never renews a model request or editorial allowance.
+Keep the original Mac spool until the existing worker receives that acknowledgment;
+installed processors still require their compatible release and adoption gates.
+
 ## Local application checks
 
 ```bash
@@ -711,6 +722,20 @@ media proofs. Bounded requests and historical projection versions keep their
 original behavior. It changes no proposal, correction allowance, credential
 enforcement or source publication decision. Requests that still exceed native
 capacity remain private, preserved exceptions.
+
+### Immutable inference checkpoint storage
+
+After validating a returned result, Ubuntu shares storage between the submitted
+request and its returned journal checkpoint when their original bytes, private
+permissions, ownership, filesystem and extended metadata match. Both paths,
+the uploaded archive, raw attempts and receipt remain available. Different JSON
+serialization retains separate files even when the parsed request is equivalent.
+
+Sharing runs inside the existing result-intake lock. Atomic replacement and
+directory synchronization preserve interruption recovery; temporary links stay
+outside the sealed payload so replay sees its original file coverage. Updates
+replace individual paths atomically, and result reads still verify every byte.
+This adds no recurring cleanup job and does not change source admission.
 
 ## Interrupted native-cache seeds
 
