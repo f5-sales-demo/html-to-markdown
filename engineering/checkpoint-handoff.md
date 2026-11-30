@@ -2,8 +2,8 @@
 
 A frozen review pins its complete source inventories, policies, controller script and
 review context. Installing new software does not change the running owner. The
-v1.14.59 to v1.14.60 handoff permits only the explicitly qualified review-context
-change; all other frozen fields and the complete scheduling ledger remain intact.
+qualified v1.14.59 to v1.14.60 and v1.14.60 to v1.14.61 handoffs permit only
+the explicitly qualified review-context change; all other frozen fields and the complete scheduling ledger remain intact.
 
 The coordinator waits for a fully saved batch, then takes the existing inference
 orchestrator lock. It never signals a source or native worker. The predecessor's
@@ -51,3 +51,15 @@ The qualification scratch directory is removed on success or failure. Retain the
 single canonical manifest, transition intent and receipts, and original failures
 until operational and corpus acceptance plus required audit retention. Remove the
 delivered worktree and other disposable qualification outputs after delivery.
+
+The explicit qualified release pairs are v1.14.59 to v1.14.60 and v1.14.60 to
+v1.14.61. Each pair requires its matching installed successor, unique previous
+controller entry, immutable wheel and source receipts, and both-host installation
+cohort. Skipped releases and unlisted successors cannot take ownership.
+
+Before a qualified, intent or committed receipt is replaced, its exact original
+bytes remain privately under executor-transition-history, named by SHA-256.
+Identical retries reuse that one historical copy. Changed or linked historical
+custody, or failed history storage, stops before replacing the current receipt.
+These receipts remain until corpus acceptance and required audit retention are
+satisfied; source worklists, model attempts and original allowances are preserved.
