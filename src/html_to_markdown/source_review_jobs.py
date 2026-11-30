@@ -54,6 +54,8 @@ from .source_phase_bindings import (
     privacy_ledger,
     reusable_privacy,
 )
+from .source_relevance_route import KEY as FULL_SOURCE_RELEVANCE
+from .source_relevance_route import route_relevance
 from .source_review import (
     VERSION,
     AdmissionValidation,
@@ -377,8 +379,12 @@ def _review_one(
     else:
         relevance_body = _request(EDITOR_MODEL, "relevance", context, visual, RelevanceDecision)
         relevance = read_relevance(saved, relevance_body, context)
-        if saved.get(EXCLUSION_MARKER) or (phase == "privacy" and exclusion_eligible(relevance)):
+        if saved.get(EXCLUSION_MARKER):
             return review_exclusion(saved, context, visual, relevance, output, record, client)
+        if exclusion_eligible(relevance):
+            excluded = route_relevance(saved, context, visual, relevance, output, record, client)
+            if excluded is not None:
+                return excluded
         if saved.get("privacy_exhausted") and phase in {"privacy", "validation"}:
             raise ValueError(
                 "privacy proposal exhausted two corrections; unchanged privacy context remains queued"
@@ -416,7 +422,9 @@ def _review_one(
             saved = json.loads(record.read_bytes())
             context["privacy_decision"] = proposal.model_dump()
             context["candidate"] = candidate
-            if relevance.disposition == "include" and relevance.retirement != "excluded":
+            if (
+                relevance.disposition == "include" or FULL_SOURCE_RELEVANCE in context
+            ) and relevance.retirement != "excluded":
                 context["curation_candidate"] = preview_curation(
                     output,
                     files,
@@ -449,7 +457,8 @@ def _review_one(
                 saved.pop("privacy_proposal_pending_validation", None)
                 saved.update(
                     disposition="accepted"
-                    if relevance.disposition == "include" and relevance.retirement != "excluded"
+                    if (relevance.disposition == "include" or FULL_SOURCE_RELEVANCE in context)
+                    and relevance.retirement != "excluded"
                     else "policy_excluded",
                     reason="independently_validated_source_admission",
                     output_sha256=candidate["output_sha256"],
