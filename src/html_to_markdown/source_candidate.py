@@ -18,10 +18,10 @@ from .media_encoding import current_review_encoding, verify_native_frame
 from .models import PageMetadata
 from .render import serialize_document, split_document
 from .source_media_references import media_destination_map, rewrite_media_references
+from .source_ocr_edits import compile_text
 from .source_review import (
     FindingDecision,
     PrivacyDecision,
-    apply_text,
     preview_media,
     scan,
     text_fields,
@@ -140,7 +140,7 @@ def render_source_proposal(
     if any(choice.disposition == "unresolved" for choice in proposal.findings):
         raise ValueError("privacy finding is unresolved")
     guard_label_quotes(context, proposal)
-    metadata, body = apply_text(context["metadata"], context["body"], proposal)
+    metadata, body, ocr_guards = compile_text(context, proposal)
     changes = {change.source_sha256: change for change in proposal.media_changes}
     if len(changes) != len(proposal.media_changes) or changes.keys() - context["media"].keys():
         raise ValueError("duplicate or unknown media transformation")
@@ -250,6 +250,7 @@ def render_source_proposal(
         "findings": final_findings,
         "finding_decisions": [choice.model_dump() for choice in projected],
         "file_hashes": {path: sha(data) for path, data in sorted(files.items())},
+        **({"ocr_edit_guards": ocr_guards} if ocr_guards is not None else {}),
     }
     payload["output_sha256"] = sha(json_bytes(payload["file_hashes"]))
     return payload, visual, proposal.model_copy(update={"findings": projected}), files
