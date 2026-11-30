@@ -25,6 +25,7 @@ def privacy_context(context: dict[str, Any]) -> dict[str, Any]:
         "binding_sha256",
         "retirement_rules",
         "relevance_decision",
+        "full_source_relevance",
         "curation_candidate",
         "privacy_decision",
         "candidate",
