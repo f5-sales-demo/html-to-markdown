@@ -28,6 +28,14 @@ from html_to_markdown.source_delivery import reject_linked_path
 
 OWNER = "html-to-markdown-155"
 CONTEXT = "review_context_sha256"
+SUPPORTED_RELEASE_PAIRS = frozenset({("1.14.60", "1.14.59"), ("1.14.61", "1.14.60")})
+TRANSITION_RECEIPTS = frozenset(
+    {
+        "executor-transition-qualified.private.json",
+        "executor-transition-intent.private.json",
+        "executor-transition-committed.private.json",
+    }
+)
 
 
 def read(path: Path) -> dict[str, Any]:
@@ -44,7 +52,44 @@ def sha(raw: bytes) -> str:
 
 def save(path: Path, value: dict[str, Any]) -> None:
     reject_linked_path(path)
-    atomic_private(path, json_bytes(value))
+    raw = json_bytes(value)
+    if path.name in TRANSITION_RECEIPTS and path.exists():
+        original = path.read_bytes()
+        if original != raw:
+            if json.loads(original).get("owner") != OWNER:
+                raise ValueError("previous transition receipt belongs to another owner")
+            directory = path.parent / "executor-transition-history"
+            reject_linked_path(directory)
+            directory.mkdir(exist_ok=True, mode=0o700)
+            history = directory / (sha(original) + ".json")
+            reject_linked_path(history)
+            if history.exists():
+                if history.read_bytes() != original:
+                    raise ValueError("historical transition receipt changed")
+            else:
+                atomic_private(history, original)
+    atomic_private(path, raw)
+
+
+def qualified_versions(release: dict[str, Any], prior: dict[str, Any]) -> tuple[str, str]:
+    successor, previous = release.get("version"), prior.get("version")
+    if (
+        not isinstance(successor, str)
+        or not isinstance(previous, str)
+        or (successor, previous) not in SUPPORTED_RELEASE_PAIRS
+    ):
+        raise ValueError("handoff supports only explicitly qualified adjacent release pairs")
+    return successor, previous
+
+
+def require_predecessor_argv(argv: list[str], previous: str) -> None:
+    if (
+        len(argv) < 3
+        or argv[1] != "-B"
+        or not Path(argv[0]).is_absolute()
+        or Path(argv[0]).parts[-5:] != ("software", "v" + previous, "venv", "bin", "python")
+    ):
+        raise ValueError("original source executable is not the qualified predecessor")
 
 
 @contextmanager
@@ -168,8 +213,7 @@ def qualified_previous(
 ) -> dict[str, Any]:
     import html_to_markdown  # pylint: disable=import-outside-toplevel
 
-    if release["version"] != "1.14.60" or prior["version"] != "1.14.59":
-        raise ValueError("handoff supports only the qualified v59-to-v60 pair")
+    successor_version, previous_version = qualified_versions(release, prior)
     if (
         not all(
             release.get(key)
@@ -193,7 +237,10 @@ def qualified_previous(
     if cohort.get("native_executor_sha256") != release["native_executor_sha256"]:
         raise ValueError("installation cohort inference executor differs")
     module = Path(html_to_markdown.__file__)
-    if not module.is_relative_to(Path(sys.prefix)) or html_to_markdown.__version__ != "1.14.60":
+    if (
+        not module.is_relative_to(Path(sys.prefix))
+        or html_to_markdown.__version__ != successor_version
+    ):
         raise ValueError("handoff must use the installed successor environment")
     for name, pin in release["source_file_sha256"].items():
         path = safe_file(module.parent.parent, name)
@@ -211,11 +258,13 @@ def qualified_previous(
     registry = json.loads((module.parent / "source_review_compatibility.json").read_bytes())
     if registry["controller_sha256"] != controller_digest():
         raise ValueError("successor controller registry changed")
-    matches = [item for item in registry["previous"] if item["software_tag"] == "v1.14.59"]
+    matches = [
+        item for item in registry["previous"] if item["software_tag"] == "v" + previous_version
+    ]
     if len(matches) != 1:
         raise ValueError("previous controller is not uniquely qualified")
     previous: dict[str, Any] = matches[0]
-    wheel = "f5_html_to_markdown-1.14.59-py3-none-any.whl"
+    wheel = "f5_html_to_markdown-" + previous_version + "-py3-none-any.whl"
     if (
         previous["source_commit"] != prior["source_commit"]
         or previous["wheel_sha256"] != prior["assets"][wheel]["sha256"]
@@ -353,9 +402,9 @@ def main() -> None:
         parser.error("handoff requires Ubuntu and a positive bounded wait")
     output = args.output
     reject_linked_path(output)
+    releases = read(args.release_receipt), read(args.previous_release_receipt)
     argv, environment, identity = recover_owner(output, args.old_pid)
-    if len(argv) < 3 or argv[1] != "-B" or "software/v1.14.59/venv/bin/python" not in argv[0]:
-        raise ValueError("original source executable is not the qualified predecessor")
+    require_predecessor_argv(argv, qualified_versions(*releases)[1])
     os.environ.update(environment)
     if identity is not None:
         # Fixed read-only executable; unit must match the verified original owner.
@@ -375,8 +424,7 @@ def main() -> None:
     controller, after, receipt = qualified_controller(
         output,
         argv,
-        read(args.release_receipt),
-        read(args.previous_release_receipt),
+        *releases,
         read(args.installation_cohort),
     )
     receipt.update(
