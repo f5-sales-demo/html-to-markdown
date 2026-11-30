@@ -44,7 +44,8 @@ uv run --with pylint==4.0.6 pylint --rcfile=.python-lint src/html_to_markdown/me
 
 The dependency audit exports all runtime and development dependencies from `uv.lock`
 with exact versions and distribution hashes, applies platform markers, and requires
-one complete audit result per active dependency. Skipped, missing or vulnerable
+one complete audit result per active dependency. It runs pip-audit with the invoking
+Python interpreter and preserves existing project environments without synchronization. Skipped, missing or vulnerable
 dependencies fail the check. The local project is checked by the source security
 tools above; it is not queried as a third-party PyPI package.
 
@@ -61,6 +62,34 @@ uv run html-to-markdown verify-publication \
 
 The production docs-control verifier additionally binds the receipt's source
 commit to the exact release tag before mounting the extracted tree read-only.
+
+## Original captured-source proposals
+
+Use `prepare-existing-source` with the current captured article record and every
+consulted history root to seal the strongest original proposal inventory. Preparation
+preserves one necessary current-record snapshot and records digest references to
+existing original model and native-media evidence. It streams unrelated histories,
+retains every correction, and grants no editorial allowance.
+
+`review-existing-source` performs current relevance and independent complete privacy,
+media, extraction, technical preservation and retirement/API validation with Sol High.
+Every strongest original receives an explicit outcome. Distinct validated outputs
+remain ambiguous. The versioned validation request keeps the original proposal binding
+separate from the current execution and policy envelope. Finding classification cannot
+edit the source or approve credentials. Rejected responses remain private history.
+
+Use `review-existing-source --replay` to verify those exact inputs and model receipts
+without inference, OCR regeneration or target repair. Missing or changed histories,
+native bytes, policies, responses, controller code or consumed ledgers reject replay.
+The proof retains private original custody paths; preserve those inputs while the
+selected admission or sealed source depends on them.
+
+`admit-existing-source` independently replays the selection before updating the exact
+prepared current record. It runs on Ubuntu under the owning worker lock. An intervening
+record change rejects promotion. Ordinary source verification replays the selected
+proof into isolated scratch space, and source sealing retains that verified admission
+chain. These commands are manual operations and install no recurring triggers.
+A selected source still requires the complete corpus publication and deployment gates.
 
 ## Daily review evidence
 
@@ -100,6 +129,14 @@ legacy bytes and identical version-2 bytes for the complete supplied fixtures.
 The default `png_bytes` API retains version 1 for historical callers; reviewed
 privacy transforms explicitly declare `portable-1` or `portable-2` for replay.
 Unknown encoding markers fail closed. Captured source media is never rewritten.
+
+Blocked review context renewals preserve their immutable seed link and exhausted
+privacy allowance on identical source data. The offline seed repair can also recover
+the exact archived renewal performed by qualified v1.14.33: it requires a unique
+digest-guarded pre-renewal record, unchanged source/model guards, and the original
+native-cache conflict chain. Ambiguous, missing or changed custody stays blocked.
+Recovery retains every original attempt and leaves the article queued for ordinary
+admission and independent replay; it does not grant an additional correction.
 
 Complete raster replay reuses successful expected-frame representations in a
 process-local LRU, bounded to 256 MiB of serialized results and 512 entries.
@@ -167,6 +204,14 @@ representation with explicit reference-resolution instructions when needed to fi
 the native character limit; all original source values and media remain available.
 Unresolved proposals and consumed correction allowances remain unchanged.
 
+Content-addressed history preservation verifies existing complete bytes, private
+ownership and permissions, and directory durability before reuse. Identical
+generations keep their inode and modification time. New histories publish through
+a complete private staged file and an exclusive link; concurrent writers verify
+the winner rather than replacing it. Failed staging remains private. No duplicate
+payload store or persistent history cache is created. Transaction ownership,
+complete final custody checks and original editorial allowances remain required.
+
 Baseline review transactions register each exact history generation when its owning
 writer preserves it, including intermediate native-media corrections and canonical
 proposal renewal. Ownership is scoped to the current worker and destination; nested
@@ -201,6 +246,12 @@ unobserved additions, removals, symlinks or changed bytes. Filesystem timestamps
 never grant approval. Failed final integrity verification queues the whole batch;
 saved responses and exhausted allowances remain intact. The private batch report
 records parsing and hashing byte counts separately from article eligibility.
+
+The bounded history reader recognizes real paired Unicode escapes across chunk
+boundaries and parses those records once. Isolated surrogate escapes retain the
+standard-compatible fallback, including native parser decoding failures; invalid
+original byte encodings still fail. Every successful pass verifies original bytes,
+and final complete hashing and custody checks remain required before reuse.
 
 Conflicting strongest baseline histories have a separate private resolution journal.
 Every original proposal, request and consumed correction remains unchanged. Only an
@@ -560,9 +611,10 @@ sync rejects readiness, preserves completed input bytes and resumes through the
 ordinary transfer and cache checks. This changes persistence work, while source
 admission, privacy, retirement and publication continue through their own gates.
 
-On the Mac, `stage-inference-agent` prepares the 15-minute `mac-inference-worker`
-launch definition. `activate-inference-agent` waits for real worker and inference
-quiescence before replacing the legacy full-source worker. The login shell retains
+On the Mac, `stage-inference-agent` prepares a `mac-inference-worker` launch
+definition without recurring triggers in the default manual mode. An explicit
+invocation starts the current job. `activate-inference-agent` waits for real worker
+and inference quiescence before replacing the legacy full-source worker. The login shell retains
 the existing configured Codex/LiteLLM Responses credential route; no credentials
 or provider overrides belong in the launch definition.
 
@@ -578,8 +630,8 @@ that commit before a local future observes its acknowledgment. Owned jobs resume
 under their original owner and executor. After completed work, the monitor remains
 available for up to 15 quiet minutes for Ubuntu's dependent phases, reporting
 `waiting_for_followup`. Empty polls run no inference. An initially empty queue
-returns immediately to the existing 15-minute launch clock. Queue heartbeats
-continue across batches; pending returns stop draining and retain their exact
+returns immediately to its caller; manual mode schedules no subsequent run. Queue
+heartbeats continue across batches; pending returns stop draining and retain their exact
 archives for the next recovery attempt.
 
 Historical evidence migration must verify the complete restored Ubuntu tree and
@@ -637,6 +689,15 @@ Complete the current job with resumable one-shot workers. At completion, retire
 job-owned registrations and controllers. Keep CI, required review, immutable
 release, and receipt-bound deployment workflows available.
 
+Qualified manual controllers retry only their exact digest-pinned read probes.
+The canonical transport recognizes complete SSH connection-break diagnostics,
+including exit 255 with the paired "Can't assign requested address" and
+"client_loop: send disconnect: Broken pipe" messages. Each burst has at most three
+attempts and preserves both partial streams privately. The wrapper visibly waits
+after exhaustion and resumes observation with the same controller and custody.
+Mixed authorization or guard diagnostics and malformed JSON still fail. Service
+and worker mutations retain one dispatch even when a connection breaks.
+
 ### Repeated source validation provenance
 
 Oversized source-validation requests may use source-provenance-projection/1 to
@@ -650,3 +711,23 @@ media proofs. Bounded requests and historical projection versions keep their
 original behavior. It changes no proposal, correction allowance, credential
 enforcement or source publication decision. Requests that still exceed native
 capacity remain private, preserved exceptions.
+
+## Interrupted native-cache seeds
+
+Cross-queue seeding preserves every historical media cache under its immutable
+record digest, while promoting only the cache generation used by that original
+record. A conflict in a required generation still blocks reuse.
+
+`repair-review-seed` is an explicit offline operation for a preserved failed seed
+whose original has no completed or pending phases. Supply the source worker, capture,
+review and inference roots, the original record path, and exact current/original
+record SHA-256 pins. Both existing orchestrator locks must be idle and inference
+must be drained. The repair verifies immutable seed custody and matching histories,
+retains the strongest original privacy feedback, and preserves every record/cache
+before its atomic checkpoint. Missing or ambiguous evidence stays blocked.
+Timestamp-only historical wrappers require an independently proven blocked
+record with every other field identical; the proof retains both exact record
+digests. Original attempt and feedback fields remain preserved, and exhaustion
+cannot be reduced by repair.
+The result remains queued for normal admission and independent replay; repair
+grants no approval or editing allowance and installs no recurring trigger.
