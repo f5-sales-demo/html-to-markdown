@@ -54,7 +54,7 @@ def test_independent_irrelevance_does_not_enter_privacy_transformation(
                     )
                 else:
                     value.update(
-                        exclusion_basis="unrelated_content" if confirmed else "relevant_content",
+                        exclusion_basis="unrelated_content" if confirmed else "uncertain",
                         approved=confirmed,
                     )
                 raw["output"][0]["content"][0]["text"] = json.dumps(value)

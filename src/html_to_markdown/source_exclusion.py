@@ -70,6 +70,12 @@ class IrrelevanceValidation(StrictModel):
     unresolved: list[str]
 
 
+class FullSourceAdmissionRequired(ValueError):
+    def __init__(self, decision: IrrelevanceValidation) -> None:
+        super().__init__("independent relevance requires full source admission")
+        self.decision = decision
+
+
 def read_relevance(
     saved: dict[str, Any], body: dict[str, Any], context: dict[str, Any]
 ) -> RelevanceDecision:
@@ -105,7 +111,7 @@ def eligible(relevance: RelevanceDecision) -> bool:
     )
 
 
-def privacy_history_sha256(saved: dict[str, Any]) -> str:
+def privacy_history(saved: dict[str, Any]) -> dict[str, Any]:
     """Bind prior privacy work so an exclusion cannot erase or weaken its history."""
     history = {key: saved[key] for key in PRIVATE_FIELDS if key in saved}
     history["phases"] = {
@@ -116,7 +122,11 @@ def privacy_history_sha256(saved: dict[str, Any]) -> str:
         for key, value in saved.get("boundary_pending", {}).items()
         if key in PRIVATE_PHASES
     }
-    return sha(json_bytes(history))
+    return history
+
+
+def privacy_history_sha256(saved: dict[str, Any]) -> str:
+    return sha(json_bytes(privacy_history(saved)))
 
 
 def frames(context: dict[str, Any]) -> list[dict[str, Any]]:
@@ -132,6 +142,8 @@ def exclusion_request(
     visual: list[dict[str, Any]],
     relevance: RelevanceDecision,
     saved: dict[str, Any],
+    *,
+    private_history_digest: str | None = None,
 ) -> dict[str, Any]:
     required = frames(context)
     addresses = [block["address"] for block in context["structural_addresses"]]
@@ -140,7 +152,7 @@ def exclusion_request(
         **context,
         "proposed_relevance": relevance.model_dump(),
         "relevance_sha256": sha(json_bytes(relevance.model_dump())),
-        "privacy_history_sha256": privacy_history_sha256(saved),
+        "privacy_history_sha256": private_history_digest or privacy_history_sha256(saved),
         "required_media_coverage": required,
         "allowed_evidence_addresses": addresses,
     }
@@ -189,8 +201,6 @@ def validate_exclusion(
         value.binding_sha256 == context["binding_sha256"],
         value.relevance_sha256 == payload["relevance_sha256"],
         value.privacy_history_sha256 == payload["privacy_history_sha256"],
-        value.exclusion_basis == "unrelated_content",
-        value.approved,
         value.complete_document_reviewed,
         value.complete_media_reviewed,
         value.extraction_valid,
@@ -201,10 +211,17 @@ def validate_exclusion(
         len(coverage) == len(expected),
         {(item["source_sha256"], item["frame"]) for item in coverage}
         == {(item["source_sha256"], item["frame"]) for item in expected},
-        not value.failures,
-        not value.unresolved,
     )
     if not all(guards):
+        raise ValueError("independent complete-source irrelevance was not established")
+    if value.exclusion_basis == "relevant_content" and not value.approved and not value.unresolved:
+        raise FullSourceAdmissionRequired(value)
+    if (
+        value.exclusion_basis != "unrelated_content"
+        or not value.approved
+        or value.failures
+        or value.unresolved
+    ):
         raise ValueError("independent complete-source irrelevance was not established")
 
 

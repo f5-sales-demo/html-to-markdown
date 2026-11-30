@@ -12,6 +12,7 @@ from typing import Any
 from .content_inventory import atomic_private
 from .enrichment.analysis import sha
 from .review_controller_compatibility import replay_provenance
+from .source_relevance_route import copy_relevance_history
 
 Replay = Callable[[Path, Path, Path, str, Any], dict[str, Any]]
 
@@ -36,6 +37,7 @@ def _verify_review_record(
                     cache = output / "media" / f"{digest}-native-{version}.json"
                     if cache.is_file():
                         atomic_private(scratch / "media" / cache.name, cache.read_bytes())
+        copy_relevance_history(output, scratch, saved)
         copy = scratch / "document.json"
         atomic_private(copy, path.read_bytes())
         actual = replay(capture, scratch, copy, "replay", None)
