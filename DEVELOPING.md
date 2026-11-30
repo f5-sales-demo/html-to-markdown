@@ -22,6 +22,17 @@ Every changed snapshot dispatches the repository's own Pages workflow. The
 project site receives the exact protected-main content commit from its caller;
 it never resolves a floating release or content branch.
 
+## Inference result transport
+
+Manual Mac result returns stage each private archive outside the global broker lock.
+The CLI pipe fails after 120 seconds without incoming bytes, preserving its partial
+archive and the existing claim. Completed uploads reacquire the lock and verify
+unchanged ownership, executor, request bytes and invalidation state before replay
+and atomic acknowledgment. Concurrent matching retries return the same verified
+receipt. Transport failure never renews a model request or editorial allowance.
+Keep the original Mac spool until the existing worker receives that acknowledgment;
+installed processors still require their compatible release and adoption gates.
+
 ## Local application checks
 
 ```bash
@@ -62,6 +73,34 @@ uv run html-to-markdown verify-publication \
 
 The production docs-control verifier additionally binds the receipt's source
 commit to the exact release tag before mounting the extracted tree read-only.
+
+## Original captured-source proposals
+
+Use `prepare-existing-source` with the current captured article record and every
+consulted history root to seal the strongest original proposal inventory. Preparation
+preserves one necessary current-record snapshot and records digest references to
+existing original model and native-media evidence. It streams unrelated histories,
+retains every correction, and grants no editorial allowance.
+
+`review-existing-source` performs current relevance and independent complete privacy,
+media, extraction, technical preservation and retirement/API validation with Sol High.
+Every strongest original receives an explicit outcome. Distinct validated outputs
+remain ambiguous. The versioned validation request keeps the original proposal binding
+separate from the current execution and policy envelope. Finding classification cannot
+edit the source or approve credentials. Rejected responses remain private history.
+
+Use `review-existing-source --replay` to verify those exact inputs and model receipts
+without inference, OCR regeneration or target repair. Missing or changed histories,
+native bytes, policies, responses, controller code or consumed ledgers reject replay.
+The proof retains private original custody paths; preserve those inputs while the
+selected admission or sealed source depends on them.
+
+`admit-existing-source` independently replays the selection before updating the exact
+prepared current record. It runs on Ubuntu under the owning worker lock. An intervening
+record change rejects promotion. Ordinary source verification replays the selected
+proof into isolated scratch space, and source sealing retains that verified admission
+chain. These commands are manual operations and install no recurring triggers.
+A selected source still requires the complete corpus publication and deployment gates.
 
 ## Daily review evidence
 
@@ -198,6 +237,15 @@ correction selection. Newly preserved history generations are registered, and
 complete final byte, path and custody verification precedes the prepared inventory.
 Standalone original-proposal recovery retains its own final verification. This
 creates no disk cache, changed policy decision or renewed editorial allowance.
+
+Admitted current-source dependency preparation shares complete source replay only
+within one preparation cohort. Every original and copied source passes complete
+verification before use and again at the cohort boundary; article, media and source
+record digests are checked for each candidate. Prepared contexts, copied candidate
+files and retained baseline custody are checked again before returning the cohort.
+The baseline must also remain identical. A failed or interrupted cohort cannot publish a new dependency inventory.
+Later validation and publication independently replay complete source admission.
+No persistent approval cache or new editorial allowance is created.
 
 Baseline review batches share a bounded in-memory history lookup. It parses each
 unique digest-verified history once, retaining only five source identity strings.
@@ -674,6 +722,20 @@ media proofs. Bounded requests and historical projection versions keep their
 original behavior. It changes no proposal, correction allowance, credential
 enforcement or source publication decision. Requests that still exceed native
 capacity remain private, preserved exceptions.
+
+### Immutable inference checkpoint storage
+
+After validating a returned result, Ubuntu shares storage between the submitted
+request and its returned journal checkpoint when their original bytes, private
+permissions, ownership, filesystem and extended metadata match. Both paths,
+the uploaded archive, raw attempts and receipt remain available. Different JSON
+serialization retains separate files even when the parsed request is equivalent.
+
+Sharing runs inside the existing result-intake lock. Atomic replacement and
+directory synchronization preserve interruption recovery; temporary links stay
+outside the sealed payload so replay sees its original file coverage. Updates
+replace individual paths atomically, and result reads still verify every byte.
+This adds no recurring cleanup job and does not change source admission.
 
 ## Interrupted native-cache seeds
 
