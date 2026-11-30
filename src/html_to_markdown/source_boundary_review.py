@@ -17,6 +17,9 @@ from .enrichment.contracts import EDITOR_MODEL, VALIDATOR_MODEL, ResponseEvidenc
 from .enrichment.gates import parse_response, request_hash
 from .errors import TransportFailure
 from .private_storage import atomic_write
+from .source_address_projection import MARKER as ADDRESS_MARKER
+from .source_address_projection import VERSION as ADDRESS_VERSION
+from .source_address_projection import project_address_request
 from .source_boundary_requests import (
     MARKER,
     VERSION,
@@ -108,7 +111,11 @@ def source_logical_request(evidence: ResponseEvidence) -> dict[str, Any]:
     if evidence.source_boundary is not None:
         if evidence.source_boundary.get("version") == METADATA_VERSION:
             return MetadataProof.model_validate(evidence.source_boundary).logical_request
-        if evidence.source_boundary.get("version") in {INPUT_VERSION, PROVENANCE_VERSION}:
+        if evidence.source_boundary.get("version") in {
+            INPUT_VERSION,
+            PROVENANCE_VERSION,
+            ADDRESS_VERSION,
+        }:
             return InputProjectionProof.model_validate(evidence.source_boundary).logical_request
         proof = BoundaryProof.model_validate(evidence.source_boundary)
         if proof.version != VERSION:
@@ -212,11 +219,14 @@ def validate_boundary_evidence(evidence: ResponseEvidence) -> dict[str, Any]:
     if evidence.source_boundary and evidence.source_boundary.get("version") in {
         INPUT_VERSION,
         PROVENANCE_VERSION,
+        ADDRESS_VERSION,
     }:
         projected = InputProjectionProof.model_validate(evidence.source_boundary)
         project = (
             project_provenance_request
             if projected.version == PROVENANCE_VERSION
+            else project_address_request
+            if projected.version == ADDRESS_VERSION
             else project_source_request
         )
         actual = project(projected.logical_request)
@@ -280,7 +290,13 @@ def parse_source_response(
                     continue
                 if isinstance(payload, dict) and any(
                     marker in payload
-                    for marker in (MARKER, INPUT_MARKER, METADATA_MARKER, PROVENANCE_MARKER)
+                    for marker in (
+                        MARKER,
+                        INPUT_MARKER,
+                        METADATA_MARKER,
+                        PROVENANCE_MARKER,
+                        ADDRESS_MARKER,
+                    )
                 ):
                     raise ValueError(
                         "final source response is missing its complete boundary evidence"
@@ -402,8 +418,11 @@ def _check_input_size(body: dict[str, Any], checkpoint: Path) -> None:
 
 
 def execute_source_request(body: dict[str, Any], client: Any, checkpoint: Path) -> ResponseEvidence:
-    projected = project_provenance_request(body)
-    projection_version = PROVENANCE_VERSION
+    projected = project_address_request(body)
+    projection_version = ADDRESS_VERSION
+    if projected is None:
+        projected = project_provenance_request(body)
+        projection_version = PROVENANCE_VERSION
     if projected is None:
         projected = project_source_request(body)
         projection_version = INPUT_VERSION
@@ -422,7 +441,7 @@ def execute_source_request(body: dict[str, Any], client: Any, checkpoint: Path) 
             atomic_write(path, raw)
     actual = (
         execute_source_request(projected, client, directory / "native")
-        if projection_version == PROVENANCE_VERSION
+        if projection_version in {PROVENANCE_VERSION, INPUT_VERSION}
         else _execute_native_source_request(projected, client, directory / "native")
     )
     proof = InputProjectionProof(
