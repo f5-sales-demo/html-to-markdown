@@ -14,6 +14,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, BinaryIO
 
+CLAIM_DEADLINE_SECONDS = 590.0
+ATTEMPT_SECONDS = 180.0
+
 
 def bound_claim(binding: dict[str, Any], argv: list[str]) -> bool:
     if "claim-inference-jobs" not in argv:
@@ -45,10 +48,17 @@ def bound_claim(binding: dict[str, Any], argv: list[str]) -> bool:
 
 def ssh_failure(code: int, stderr: bytes) -> bool:
     return code in {78, 255} and stderr.startswith(
-        (b"safe-ssh-exec: ssh:", b"ssh:", b"kex_exchange_identification:")
+        (
+            b"safe-ssh-exec: ssh:",
+            b"ssh:",
+            b"kex_exchange_identification:",
+            b"safe-ssh-exec: Connection timed out during banner exchange",
+        )
     )
 
 
+# Keep the deadline and private buffering in the same bound RPC scope.
+# pylint: disable-next=too-many-locals
 def forward(
     binding: dict[str, Any],
     argv: list[str],
@@ -66,13 +76,14 @@ def forward(
         ).returncode  # nosec B603
     journal = Path(binding["journal"])
     journal.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    deadline = time.monotonic() + 590
+    deadline = time.monotonic() + CLAIM_DEADLINE_SECONDS
     with tempfile.TemporaryDirectory(prefix="claim-buffer-", dir=journal.parent) as temporary:
         for attempt in range(1, 4):
             with (
                 (Path(temporary) / "stdout").open("w+b") as output,
                 (Path(temporary) / "stderr").open("w+b") as error,
             ):
+                local_timeout = False
                 try:
                     result = subprocess.run(
                         command,
@@ -80,11 +91,12 @@ def forward(
                         stdout=output,
                         stderr=error,
                         check=False,
-                        timeout=max(0.01, deadline - time.monotonic()),
+                        timeout=min(ATTEMPT_SECONDS, max(0.01, deadline - time.monotonic())),
                     )  # nosec B603
                     code = result.returncode
                 except subprocess.TimeoutExpired:
                     code = 124
+                    local_timeout = True
                 output.seek(0)
                 if code == 0:
                     while chunk := output.read(65536):
@@ -102,6 +114,7 @@ def forward(
                 receipt = {
                     "attempt": attempt,
                     "exit_code": code,
+                    "local_transport_timeout": local_timeout,
                     "argv_sha256": hashlib.sha256(json.dumps(argv).encode()).hexdigest(),
                     "stdout_bytes": size,
                     "stdout_sha256": hashlib.file_digest(output, "sha256").hexdigest(),
@@ -111,7 +124,11 @@ def forward(
                 }
                 with journal.open("a", encoding="utf-8") as log:
                     log.write(json.dumps(receipt, sort_keys=True) + "\n")
-                if attempt == 3 or not ssh_failure(code, failure) or time.monotonic() >= deadline:
+                if (
+                    attempt == 3
+                    or not (ssh_failure(code, failure) or local_timeout)
+                    or time.monotonic() >= deadline
+                ):
                     stderr.write(failure)
                     stderr.flush()
                     return code
