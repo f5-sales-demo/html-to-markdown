@@ -8,9 +8,11 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
 from copy import deepcopy
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -21,7 +23,7 @@ handoff = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(handoff)
 
 
-def manifest() -> dict:
+def manifest() -> dict[str, Any]:
     return {
         "schema_version": 1,
         "owner": handoff.OWNER,
@@ -39,7 +41,7 @@ def manifest() -> dict:
     }
 
 
-def pair() -> tuple[dict, dict, dict]:
+def pair() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     before = manifest()
     after = deepcopy(before)
     after[handoff.CONTEXT] = "b" * 64
@@ -77,7 +79,7 @@ def test_transition_rejects_changes_outside_executor_context(field: str) -> None
         {"schema_version": 2},
     ],
 )
-def test_transition_rejects_unqualified_contract(change: dict) -> None:
+def test_transition_rejects_unqualified_contract(change: dict[str, Any]) -> None:
     before, after, previous = pair()
     before.update(change)
     after.update(change)
@@ -161,6 +163,7 @@ def test_recovery_requires_original_owner_and_retains_pending_work(tmp_path: Pat
 FAKE_WORKER = r"""
 import fcntl,json,os,sys,time
 from pathlib import Path
+from typing import Any, Iterator
 root=Path(sys.argv[1]);queue=root/'queue'
 def save(name,value):
  p=root/name;t=p.with_suffix('.pending');t.write_text(json.dumps(value));t.replace(p)
@@ -184,7 +187,7 @@ except BlockingIOError:
 
 
 @contextmanager
-def fake_worker(root: Path):
+def fake_worker(root: Path) -> Iterator[subprocess.Popen[bytes]]:
     worker = subprocess.Popen([sys.executable, "-B", "-c", FAKE_WORKER, str(root)])
     try:
         yield worker
@@ -274,7 +277,7 @@ def test_lock_rejects_nonregular_or_linked_paths(tmp_path: Path) -> None:
         {"batches": 1, "sources": {"docs": {"visited": [], "pending_batch": ["unknown"]}}},
     ],
 )
-def test_invalid_saved_ledger_is_never_committed(saved: dict) -> None:
+def test_invalid_saved_ledger_is_never_committed(saved: dict[str, Any]) -> None:
     with pytest.raises(ValueError):
         handoff.validate_ledger(manifest(), saved)
 
@@ -300,7 +303,7 @@ def test_commit_recovers_failure_between_intent_and_manifest(
     handoff.save(tmp_path / "frozen-inputs.private.json", before)
     original_save = handoff.save
 
-    def interrupted(path: Path, value: dict) -> None:
+    def interrupted(path: Path, value: dict[str, Any]) -> None:
         if path.name == "frozen-inputs.private.json":
             raise OSError("task-owned injected interruption")
         original_save(path, value)

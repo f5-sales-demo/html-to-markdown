@@ -14,7 +14,7 @@ import subprocess  # nosec B404
 import sys
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Any
@@ -214,7 +214,7 @@ def qualified_previous(
     matches = [item for item in registry["previous"] if item["software_tag"] == "v1.14.59"]
     if len(matches) != 1:
         raise ValueError("previous controller is not uniquely qualified")
-    previous = matches[0]
+    previous: dict[str, Any] = matches[0]
     wheel = "f5_html_to_markdown-1.14.59-py3-none-any.whl"
     if (
         previous["source_commit"] != prior["source_commit"]
@@ -389,6 +389,7 @@ def main() -> None:
         print(json.dumps({"state": "qualified", "changed_fields": receipt["changed_fields"]}))
         return
     queue = Path(environment["HTML_TO_MARKDOWN_INFERENCE_QUEUE"])
+    boundaries: Iterable[dict[str, Any]]
     with lease(output / "executor-transition.lock"):
         if identity is None:
             protected = lease(queue / "orchestrator.lock")
