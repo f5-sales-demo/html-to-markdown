@@ -1,5 +1,5 @@
 {
-  "controller_sha256": "7f7124ff0ab9b59578692cc9fc2baf67987ed3b921ba399461fd096c15be2475",
+  "controller_sha256": "2c3db670bd9e3116da6e56ea60087f5608e55a40cbc87fb269a3dd7d9375a77f",
   "previous": [
     {
       "controller_sha256": "02df33e0a195dfed6570b713c7207c1326d075bb8d448db3acd2acb9d3a17e0b",
@@ -161,6 +161,27 @@
       "software_tag": "v1.14.56",
       "source_commit": "05dabe223e87d60970cbb20c2e108d61b509b7d2",
       "wheel_sha256": "a6cd14d79d1d59fbb8be46264f0378eeb5277ee97596e10049a33d8c6cc02d10"
+    },
+    {
+      "controller_sha256": "7f7124ff0ab9b59578692cc9fc2baf67987ed3b921ba399461fd096c15be2475",
+      "request_context_sha256": "ff26fd8f84a3841ff1e7d45701e1f039f5fcf2711d8ecd135675aed95b2f7e19",
+      "software_tag": "v1.14.57",
+      "source_commit": "6c64acb9e2975a4054e2f87ae0f9494bfa63550f",
+      "wheel_sha256": "8ffe6ca4e44f19d52fcfb56c5ae84d6bfb0d24a9e2279681aa7799e5fa9a9fcb"
+    },
+    {
+      "controller_sha256": "bead15124c831ad2681529978f74318a116bd33dbb64960b931fa2324114615e",
+      "request_context_sha256": "90f87eeec1131794587d53e86a37aea5319fa3a9405f713f275869686765c7c8",
+      "software_tag": "v1.14.58",
+      "source_commit": "6b90f69c3254b18c5fa2553639b0ec28e2cbdd11",
+      "wheel_sha256": "ad0cb2da30a5df99a36e676eef8ba0d76a35bbca1c91377a3250856bef6f23f8"
+    },
+    {
+      "controller_sha256": "ef9b56fdbcb2334b5b31f0171791eaffab09612ec6fdae37925e0fafcda2dc2e",
+      "request_context_sha256": "8ded187e0f62c302dbd4bdc74834d46e1824f84132763fb4d1e115fd8ca2ae2d",
+      "software_tag": "v1.14.59",
+      "source_commit": "3d9e84fa49d48cc9430d5db8512dd5395265728c",
+      "wheel_sha256": "d9cf05605be88cdadd6fd335f457f48146e03832e52a9deb8140b5925366e1bb"
     }
   ],
   "schema_version": 1
