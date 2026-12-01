@@ -369,6 +369,32 @@ Curation fact review packs adjacent section groups under the unchanged response
 limit while preserving complete inputs, historical evidence and the final
 whole-document review. See [section validation](engineering/section-validation.md).
 
+Oversized editor and validator requests use a lossless complete JSON value
+registry. Every repeated value keeps each logical placement; the controller
+restores and verifies the complete original payload. All native text positions
+and visual-manifest content count toward the input limit. Distinct inputs that
+still exceed it remain queued before inference, without consuming a correction.
+Small request layouts and explicitly selected historical requests remain exact.
+
+An original initial editor transport rejected by the native character limit
+before inference can be prepared separately:
+
+```bash
+html-to-markdown prepare-curation-transport \
+  --output curation-review \
+  --original-binding "$CURATION_BINDING_SHA256" \
+  --native-queue private-inference \
+  --native-job "$CURATION_NATIVE_JOB"
+```
+
+Use the actual preserved binding and native job. Preparation verifies the full
+original receipt, shares immutable source inputs and records the same initial
+iteration in an external reservation. Ordinary curation review then rechecks
+that reservation and preserves every attempt, correction and feedback entry.
+Completed or semantically failed proposals, stronger history and deleted or
+changed checkpoints cannot obtain another allowance. Preparation grants no
+source admission, policy qualification or publication approval.
+
 ## Documentation build
 
 ### Closed private evidence relocation

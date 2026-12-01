@@ -10,6 +10,13 @@ from typing import Any
 from .content_inventory import atomic_private
 from .curation import json_bytes
 from .curation_fact_ledger import index_ledger, sizing_ledger
+from .curation_input_capacity import (
+    MAXIMUM_CHARACTERS,
+    CompleteInputCapacityRequired,
+    fit_request,
+    native_characters,
+    request_payload,
+)
 from .curation_renewal_evidence import restore_candidate_stages
 from .curation_renewal_review import (
     RenewalValidation,
@@ -28,6 +35,12 @@ FACT_LIMIT = 48
 LEGACY_SECTION_SHA256 = "b5cdd24b02e6feff6df7630a7c7d96fcd02e3a9028794b754e76b7251b16506b"
 # Released v1.14.54/v1.14.55 section plan and indexed final request representation.
 PACKING_PREDECESSOR_SHA256 = "b1745d5b4876db5802d8bd2268e0d73c8dc38ac5b19531ce16a941610ca7678e"
+# Exact released v1.14.61 files; all other dependency/policy guards remain current.
+CAPACITY_PREDECESSOR = {
+    "curation_section_validation.py": "5f40c56622bbaa5f2ceca709eeb48e763cab393e7b9a5d0459645bb019e95f11",
+    "curation_renewal_review.py": "3d61dad447655d0514a52b14faf02aeb501e6b033ae5790c34d398ded7830d33",
+    "curation_renewal.py": "699da6cdaf01416eb1882d2332b2c82ad663a398df2bdb523fa549699566686b",
+}
 
 
 class IncompleteValidation(ValueError):
@@ -83,9 +96,11 @@ def _scope_request(
     addresses: list[str],
     selection: dict[str, Any],
     ledger: list[dict[str, Any]] | None = None,
+    *,
+    legacy_capacity: bool = False,
 ) -> dict[str, Any]:
     body = copy.deepcopy(original)
-    payload = json.loads(body["input"][0]["content"][0]["text"])
+    payload = request_payload(body)
     indexed = fact_blocks(payload["blocks"])
     lookup = {block["address"]: (i, block) for i, block in enumerate(indexed)}
     if len(addresses) != len(set(addresses)) or set(addresses) - set(lookup):
@@ -140,6 +155,8 @@ def _scope_request(
         "source block remains supplied and must be reviewed in full document context.",
     )
     body["input"][0]["content"][0]["text"] = json.dumps(payload, sort_keys=True, ensure_ascii=False)
+    if not legacy_capacity:
+        fit_request(body)
     if _request_characters(body) > 1048576:
         raise ValueError("complete section review exceeds native input capacity")
     return body
@@ -156,6 +173,11 @@ def _execute(path: Path, body: dict[str, Any], client: Any) -> ResponseEvidence:
             return saved
     if client is None:
         raise ValueError("complete section review evidence is unavailable")
+    request_payload(body)
+    if native_characters(body) > MAXIMUM_CHARACTERS:
+        raise CompleteInputCapacityRequired(
+            "unfinished legacy section exceeds native capacity; current validation required"
+        )
     evidence = ResponseEvidence.model_validate(client.execute(body))
     if path.exists():
         previous = path.read_bytes()
@@ -201,7 +223,7 @@ def _verify(
 
 
 def _source(original: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
-    payload = json.loads(original["input"][0]["content"][0]["text"])
+    payload = request_payload(original)
     candidate = restore_candidate_stages(payload)
     context = {
         k: payload[k]
@@ -243,19 +265,26 @@ def _final_review(
     if final_path.is_file() and not final_path.is_symlink():
         saved = ResponseEvidence.model_validate_json(final_path.read_bytes())
         compatible_executions = {
+            _execution_digest(capacity_predecessor=True),
             _execution_digest(section_sha256=PACKING_PREDECESSOR_SHA256),
             _execution_digest(legacy=True),
         }
         if not saved.error and selection["execution_sha256"] in compatible_executions:
+            predecessor = (
+                CAPACITY_PREDECESSOR["curation_section_validation.py"]
+                if selection["execution_sha256"] == _execution_digest(capacity_predecessor=True)
+                else PACKING_PREDECESSOR_SHA256
+            )
             previous_body = _scope_request(
                 original,
                 [],
                 {
                     **selection,
                     "final_document_review": True,
-                    "final_controller_sha256": _final_controller_digest(PACKING_PREDECESSOR_SHA256),
+                    "final_controller_sha256": _final_controller_digest(predecessor),
                 },
                 facts,
+                legacy_capacity=True,
             )
             # Equality is over the complete reconstructed request, never just its hash.
             if saved.request == previous_body:
@@ -279,12 +308,19 @@ def _final_review(
     return receipt
 
 
-def _execution_digest(*, legacy: bool = False, section_sha256: str | None = None) -> str:
+def _execution_digest(
+    *,
+    legacy: bool = False,
+    section_sha256: str | None = None,
+    capacity_predecessor: bool = False,
+) -> str:
     root = Path(__file__).parent
     return sha(
         json_bytes(
             {
-                name: (LEGACY_SECTION_SHA256 if legacy else section_sha256)
+                name: CAPACITY_PREDECESSOR[name]
+                if capacity_predecessor and name in CAPACITY_PREDECESSOR
+                else (LEGACY_SECTION_SHA256 if legacy else section_sha256)
                 if name == "curation_section_validation.py" and (legacy or section_sha256)
                 else sha((root / name).read_bytes())
                 for name in (
@@ -292,11 +328,17 @@ def _execution_digest(*, legacy: bool = False, section_sha256: str | None = None
                     "curation_renewal_review.py",
                     "curation_renewal.py",
                     "curation_renewal_evidence.py",
+                    "curation_input_capacity.py",
+                    "curation_input_pool.py",
                     "enrichment/gates.py",
                     "enrichment/model_policy.py",
                     "enrichment/contracts.py",
                     "content_policy.json",
                     "curation_policy.json",
+                )
+                if not (
+                    capacity_predecessor
+                    and name in {"curation_input_capacity.py", "curation_input_pool.py"}
                 )
             }
         )
@@ -312,6 +354,18 @@ def _compatible_selection(
         raise ValueError("unsafe section review selection")
     if current_directory.exists():
         return selection, ordered
+    previous_selection = {
+        **selection,
+        "execution_sha256": _execution_digest(capacity_predecessor=True),
+    }
+    previous_directory = directory / sha(json_bytes(previous_selection))
+    guard = previous_directory / "selection.json"
+    if previous_directory.is_symlink() or guard.is_symlink():
+        raise ValueError("unsafe historical capacity selection")
+    if guard.is_file():
+        if guard.read_bytes() != json_bytes(previous_selection):
+            raise ValueError("changed historical capacity selection")
+        return previous_selection, ordered
     previous_ordered = _section_assignments(context)
     for digest in (PACKING_PREDECESSOR_SHA256, LEGACY_SECTION_SHA256):
         previous_selection = {k: v for k, v in selection.items() if k != "assignment_strategy"}
@@ -369,7 +423,13 @@ def validate_sections(
     facts: list[dict[str, Any]] = []
     custody = []
     for index, addresses in enumerate(ordered):
-        body = _scope_request(original, addresses, {**selection, "section": index})
+        body = _scope_request(
+            original,
+            addresses,
+            {**selection, "section": index},
+            legacy_capacity=selection["execution_sha256"]
+            == _execution_digest(capacity_predecessor=True),
+        )
         path = directory / f"section-{index:04d}.json"
         scoped = {**context, "blocks": [lookup[a] for a in addresses]}
         value, evidence = _verify(path, body, scoped, candidate, client)

@@ -20,6 +20,7 @@ def _core(context: dict[str, Any]) -> dict[str, Any]:
     result.pop("binding_sha256")
     result.pop("controller_sha256")
     result["evidence"].pop("selected_existing_proposal", None)
+    result["evidence"].pop("selected_initial_transport", None)
     return result
 
 
@@ -43,6 +44,14 @@ def select_renewal_context(context: dict[str, Any], output: Path) -> dict[str, A
         if observed["binding_sha256"] == context["binding_sha256"]:
             continue
         state_path = path.parent / "state.json"
+        continued = observed["evidence"].get("selected_initial_transport")
+        if continued and observed["controller_sha256"] == context["controller_sha256"]:
+            if not state_path.is_file():
+                raise ExistingRenewalRequired("continued initial transport has no preserved ledger")
+            continued_state = json.loads(state_path.read_bytes())
+            if continued_state.get("selected_initial_transport") != continued:
+                raise ValueError("continued initial transport ledger changed")
+            selected.append(observed)
         origin = observed["evidence"].get("selected_existing_proposal")
         if (
             origin

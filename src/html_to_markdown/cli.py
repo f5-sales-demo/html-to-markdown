@@ -21,6 +21,7 @@ from .curation_existing_validation import validate_existing_curation
 from .curation_renewal_inputs import prepare_renewals
 from .curation_renewal_jobs import review_batch
 from .curation_renewal_publication import stage_policy, validate_planner
+from .curation_transport_cli import register_transport_command
 from .docs_inventory import collect_docs
 from .enrichment.analysis import write_analysis
 from .enrichment.clients import client_for_host
@@ -56,6 +57,7 @@ from .validation import validate_snapshot
 from .work_queue import export_queue, list_queues, receive_enrichment, receive_source
 
 app = typer.Typer(no_args_is_help=True, rich_markup_mode=None)
+register_transport_command(app)
 register_inference_commands(app)
 register_service_commands(app)
 register_seed_repair(app)

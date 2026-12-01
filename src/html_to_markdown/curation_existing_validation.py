@@ -10,6 +10,7 @@ from typing import Any
 
 from .content_inventory import atomic_private
 from .curation import json_bytes, load_curation_policy
+from .curation_input_capacity import indexed_input, request_payload
 from .curation_renewal import Proposal, compile_proposal, proposal_context
 from .curation_renewal_media import candidate_visuals, source_media
 from .curation_renewal_review import review_request
@@ -93,7 +94,7 @@ def validate_existing_curation(
     editor = ResponseEvidence.model_validate_json((previous / "editor.json").read_bytes())
     decision = parse_response(editor, Proposal, EDITOR_MODEL, request_hash(editor.request))
     visual = json.loads((original / "visual.json").read_bytes())
-    payload = json.loads(editor.request["input"][0]["content"][0]["text"])
+    payload = request_payload(editor.request)
     feedback = payload["validation_feedback"]
     if (
         not isinstance(feedback, list)
@@ -102,7 +103,10 @@ def validate_existing_curation(
     ):
         raise ValueError("selected original feedback differs from the preserved attempt ledger")
     expected_editor = compatible_request(
-        review_request(context, visual, feedback=feedback), editor.request
+        review_request(
+            context, visual, feedback=feedback, legacy_capacity=not indexed_input(editor.request)
+        ),
+        editor.request,
     )
     if (
         editor.request != expected_editor

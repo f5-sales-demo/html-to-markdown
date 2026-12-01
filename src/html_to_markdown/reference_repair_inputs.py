@@ -12,6 +12,7 @@ from typing import Any
 from .content_policy import load_content_policy
 from .curation import json_bytes, load_curation_policy
 from .curation_existing_validation import _original, _write_once
+from .curation_input_capacity import indexed_input, request_payload
 from .curation_renewal import Proposal
 from .curation_renewal_review import review_request
 from .enrichment.analysis import sha
@@ -84,9 +85,15 @@ def original_proposal(
     )
     decision = parse_response(editor, Proposal, EDITOR_MODEL, request_hash(editor.request))
     visual = json.loads((directory / "visual.json").read_bytes())
-    payload = json.loads(editor.request["input"][0]["content"][0]["text"])
+    payload = request_payload(editor.request)
     if (
-        editor.request != review_request(context, visual, feedback=payload["validation_feedback"])
+        editor.request
+        != review_request(
+            context,
+            visual,
+            feedback=payload["validation_feedback"],
+            legacy_capacity=not indexed_input(editor.request),
+        )
         or decision.binding_sha256 != pin
     ):
         raise ValueError("original source-reference repair proposal addresses different inputs")
