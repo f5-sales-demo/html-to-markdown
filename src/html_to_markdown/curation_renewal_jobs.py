@@ -11,6 +11,7 @@ from typing import Any
 from .content_inventory import atomic_private
 from .curation import json_bytes
 from .curation_existing_validation import validate_existing_curation
+from .curation_input_capacity import request_payload
 from .curation_model_evidence import execute as _execute
 from .curation_model_evidence import save as _save
 from .curation_renewal import Proposal, compile_proposal, proposal_context
@@ -22,6 +23,7 @@ from .curation_renewal_review import (
     verify_validation,
 )
 from .curation_section_validation import IncompleteValidation, validate_sections
+from .curation_transport_continuation import verify_transport_context
 from .enrichment.clients import client_for_host
 from .enrichment.codex_client import CodexClient
 from .enrichment.contracts import EDITOR_MODEL, VALIDATOR_MODEL, ResponseEvidence
@@ -121,6 +123,7 @@ def _directory(context: dict[str, Any], output: Path, *, create: bool = True) ->
         raise ValueError("changed curation renewal context at an existing binding")
     if create:
         atomic_private(path, json_bytes(context))
+    verify_transport_context(output, context)
     return directory
 
 
@@ -203,7 +206,7 @@ def replay_renewal(
 def _candidate_validation(
     body: dict[str, Any], attempt: Path, client: RequestExecutor
 ) -> tuple[RenewalValidation, dict[str, Any] | None, list[ResponseEvidence]]:
-    payload = json.loads(body["input"][0]["content"][0]["text"])
+    payload = request_payload(body)
     if sum(b["kind"] not in {"section", "heading", "hr"} for b in payload["blocks"]) > 96:
         sectioned = validate_sections(body, attempt / "section-validation", client)
         return RenewalValidation.model_validate(sectioned["validation"]), sectioned, []
