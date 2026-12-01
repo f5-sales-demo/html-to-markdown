@@ -11,6 +11,7 @@ from jsonschema import Draft202012Validator
 from pydantic import BaseModel, ConfigDict
 
 from .curation import json_bytes
+from .curation_input_capacity import native_characters
 from .curation_input_pool import restore
 from .enrichment.analysis import sha
 from .enrichment.codex_client import is_transient_error
@@ -26,8 +27,10 @@ from .source_boundary_requests import (
     VERSION,
     BoundaryAnalysis,
     BoundaryValidation,
+    _groups,
     boundary_plan,
     final_request,
+    image_positions,
     partition_request,
     phase_checks,
 )
@@ -56,6 +59,15 @@ from .source_provenance_projection import (
 from .source_provenance_projection import (
     project_provenance_request,
 )
+from .source_text_boundaries import (
+    TextCallbacks,
+    TextProof,
+    execute_text_request,
+    validate_text_evidence,
+)
+from .source_text_requests import MARKER as TEXT_MARKER
+from .source_text_requests import SHARED_VERSION, project_shared_request, text_plan
+from .source_text_requests import VERSION as TEXT_VERSION
 
 
 class InputProjectionProof(StrictModel):
@@ -110,12 +122,15 @@ def has_retryable_boundary(saved: dict[str, Any]) -> bool:
 
 def source_logical_request(evidence: ResponseEvidence) -> dict[str, Any]:
     if evidence.source_boundary is not None:
+        if evidence.source_boundary.get("version") == TEXT_VERSION:
+            return TextProof.model_validate(evidence.source_boundary).logical_request
         if evidence.source_boundary.get("version") == METADATA_VERSION:
             return MetadataProof.model_validate(evidence.source_boundary).logical_request
         if evidence.source_boundary.get("version") in {
             INPUT_VERSION,
             PROVENANCE_VERSION,
             ADDRESS_VERSION,
+            SHARED_VERSION,
         }:
             return InputProjectionProof.model_validate(evidence.source_boundary).logical_request
         proof = BoundaryProof.model_validate(evidence.source_boundary)
@@ -215,12 +230,15 @@ def _summary(
 
 def validate_boundary_evidence(evidence: ResponseEvidence) -> dict[str, Any]:
     """Reconstruct every leaf request and final actual request; no response is rebound."""
+    if evidence.source_boundary and evidence.source_boundary.get("version") == TEXT_VERSION:
+        return validate_text_evidence(evidence, validate_boundary_evidence, _text_visual_groups)
     if evidence.source_boundary and evidence.source_boundary.get("version") == METADATA_VERSION:
         return validate_metadata_evidence(evidence, validate_boundary_evidence)
     if evidence.source_boundary and evidence.source_boundary.get("version") in {
         INPUT_VERSION,
         PROVENANCE_VERSION,
         ADDRESS_VERSION,
+        SHARED_VERSION,
     }:
         projected = InputProjectionProof.model_validate(evidence.source_boundary)
         project = (
@@ -228,6 +246,8 @@ def validate_boundary_evidence(evidence: ResponseEvidence) -> dict[str, Any]:
             if projected.version == PROVENANCE_VERSION
             else project_address_request
             if projected.version == ADDRESS_VERSION
+            else project_shared_request
+            if projected.version == SHARED_VERSION
             else project_source_request
         )
         actual = project(projected.logical_request)
@@ -294,6 +314,11 @@ def parse_source_response(
                     and payload.get("representation") == "complete-curation-input/1"
                 ):
                     payload = restore(payload)
+                if (
+                    isinstance(payload, dict)
+                    and payload.get("version") == "complete-source-input/1"
+                ):
+                    raise ValueError("shared source response is missing complete logical proof")
                 if isinstance(payload, dict) and any(
                     marker in payload
                     for marker in (
@@ -302,6 +327,7 @@ def parse_source_response(
                         METADATA_MARKER,
                         PROVENANCE_MARKER,
                         ADDRESS_MARKER,
+                        TEXT_MARKER,
                     )
                 ):
                     raise ValueError(
@@ -424,6 +450,11 @@ def _check_input_size(body: dict[str, Any], checkpoint: Path) -> None:
 
 
 def execute_source_request(body: dict[str, Any], client: Any, checkpoint: Path) -> ResponseEvidence:
+    supplied = json.loads(body["input"][0]["content"][0]["text"])
+    if isinstance(supplied, dict) and (
+        TEXT_MARKER in supplied or supplied.get("version") == "complete-source-input/1"
+    ):
+        raise ValueError("complete source representation cannot originate in document context")
     projected = project_address_request(body)
     projection_version = ADDRESS_VERSION
     if projected is None:
@@ -458,9 +489,60 @@ def execute_source_request(body: dict[str, Any], client: Any, checkpoint: Path) 
     return result
 
 
+def _has_text_marker(body: dict[str, Any]) -> bool:
+    return TEXT_MARKER in json.loads(body["input"][0]["content"][0]["text"])
+
+
+def _text_visual_groups(body: dict[str, Any]) -> list[list[str]]:
+    return [[p["position"] for p in group] for group in _groups(body, image_positions(body))]
+
+
+def _execute_shared_source(
+    body: dict[str, Any],
+    shared: dict[str, Any],
+    client: Any,
+    checkpoint: Path,
+) -> ResponseEvidence:
+    directory = checkpoint / SHARED_VERSION.replace("/", "-")
+    if directory.is_symlink() or any(p.is_symlink() for p in directory.parents):
+        raise ValueError("unsafe shared source checkpoint")
+    for name, data in (("logical-request.json", body), ("shared-request.json", shared)):
+        raw = json_bytes(data)
+        path = directory / name
+        if path.exists() and path.read_bytes() != raw:
+            raise ValueError("preserved shared source input changed")
+        if not path.exists():
+            atomic_write(path, raw)
+    actual = _execute_native_source_request(shared, client, directory / "native")
+    shared_proof = InputProjectionProof(
+        version=SHARED_VERSION, logical_request=body, boundary=actual.source_boundary
+    )
+    result = actual.model_copy(update={"source_boundary": shared_proof.model_dump(mode="json")})
+    atomic_write(directory / "final-response.json", json_bytes(result.model_dump(mode="json")))
+    return result
+
+
 def _execute_native_source_request(
     body: dict[str, Any], client: Any, checkpoint: Path
 ) -> ResponseEvidence:
+    shared = project_shared_request(body)
+    if shared is not None and native_characters(shared, allow_image_boundaries=True) <= 1048576:
+        return _execute_shared_source(body, shared, client, checkpoint)
+    if not _has_text_marker(body):
+        text = text_plan(body)
+        if text is not None:
+            return execute_text_request(
+                body,
+                text,
+                client,
+                checkpoint,
+                TextCallbacks(
+                    _execute_native_source_request,
+                    _part_response,
+                    validate_boundary_evidence,
+                    _text_visual_groups,
+                ),
+            )
     metadata = metadata_plan(body)
     if metadata is not None:
         return execute_metadata_request(

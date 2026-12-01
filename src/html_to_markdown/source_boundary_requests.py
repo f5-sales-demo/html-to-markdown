@@ -20,6 +20,10 @@ from .enrichment.gates import request_hash
 from .enrichment.native_visuals import native_visual_view
 from .enrichment.requests import request
 from .enrichment.visual_capacity import MAX_DECODED_BYTES
+from .source_input_pool import INSTRUCTIONS as SOURCE_POOL_INSTRUCTIONS
+from .source_input_pool import pack as pack_source
+from .source_input_pool import restore as restore_source
+from .source_text_requests import MARKER as TEXT_MARKER
 
 VERSION = "source-native-boundaries/1"
 LIMIT = 50
@@ -135,19 +139,35 @@ def _payload(body: dict[str, Any]) -> dict[str, Any]:
     value = json.loads(body["input"][0]["content"][0]["text"])
     if not isinstance(value, dict):
         raise ValueError("native boundary payload must be a complete object")
+    if value.get("version") == "complete-source-input/1" and TEXT_MARKER not in value:
+        value = restore_source(value)
     if value.get("representation") == "complete-curation-input/1":
         restored = restore(value)
         if not isinstance(restored, dict):
             raise ValueError("native boundary restored payload must be a complete object")
         return restored
+    if not isinstance(value, dict):
+        raise ValueError("restored source boundary context is not an object")
     return value
 
 
 def _groups(body: dict[str, Any], positions: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
 
-    if (curation := curation_payload(body)) is not None:
+    grouped_body = body
+    recorded = json.loads(body["input"][0]["content"][0]["text"])
+    if recorded.get("version") == "complete-source-input/1" and TEXT_MARKER not in recorded:
+        grouped_body = deepcopy(body)
+        grouped_body["input"][0]["content"][0]["text"] = json.dumps(_payload(body))
+    if (curation := curation_payload(grouped_body)) is not None:
         return frame_groups(body, positions, curation)
     payload = _payload(body)
+    if TEXT_MARKER in payload:
+        groups = payload[TEXT_MARKER]["logical_visual_groups"]
+        inventory = {p["position"]: p for p in positions}
+        covered = [p for group in groups for p in group]
+        if len(covered) != len(positions) or set(covered) != set(inventory):
+            raise ValueError("bounded text native pairing coverage changed")
+        return [[inventory[p] for p in group] for group in groups]
     source = payload.get("source", payload)
     candidate = payload.get("candidate", {})
     if source.get("media") and candidate.get("media"):
@@ -277,6 +297,9 @@ the complete policy, proposal and candidate stages. Reject a lost source field/s
 retired mask/removal, missing necessary technical fact, residual credential or uncertain comparison.
 A description of the pixels alone cannot qualify a curation transformation."""
         schema, model = BoundaryValidation, VALIDATOR_MODEL
+    recorded = json.loads(body["input"][0]["content"][0]["text"])
+    if recorded.get("version") == "complete-source-input/1":
+        prompt += "\n" + SOURCE_POOL_INSTRUCTIONS
     result = request(model, prompt, payload, schema)
     result["instructions"] = result["instructions"].replace("article-enrichment/1", VERSION)
     for position in partition["positions"]:
@@ -331,8 +354,14 @@ def final_request(
         "coverage_plan": plan,
         "independently_reviewed_parts": parts,
     }
+    recorded = json.loads(body["input"][0]["content"][0]["text"])
+    supplied = (
+        pack_source(payload)
+        if (recorded.get("version") == "complete-source-input/1" and TEXT_MARKER not in recorded)
+        else payload
+    )
     result["input"][0]["content"][0]["text"] = json.dumps(
-        payload, sort_keys=True, ensure_ascii=False
+        supplied, sort_keys=True, ensure_ascii=False
     )
     version = result["instructions"].rsplit("Prompt version: ", 1)[-1]
     suffix = """\nNative source boundary contract: all original text/source HTML/metadata/OCR/captions and
