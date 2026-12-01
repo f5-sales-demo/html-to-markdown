@@ -800,3 +800,19 @@ no editor correction. Initial editor proposals and at most two corrected proposa
 their original budget. Every new inference remains Sol High through the existing native route
 with four global jobs and no tools. Publication still requires independent source and planner
 acceptance; image descriptions and hashes alone establish neither privacy nor preservation.
+
+### Complete bounded source text
+
+Oversized native source text uses a lossless ordered shape, text and page registry.
+Every character, JSON type and original occurrence reconstructs independently. Inputs
+that still exceed the native limit receive complete bounded text and structure scopes,
+separate observation and validation requests, and independent document-wide coherence
+checks before the original phase decision. The final decision keeps the original
+schema, source binding, native media and policy requirements.
+
+Scope reports remain untrusted evidence. Missing or changed scopes, incomplete
+observations, refused responses and unresolved relationships reject admission.
+Replay rebuilds every actual request and verifies its original response; it never
+rebinds failed evidence. Retrying a transport preserves the failed final response
+and reuses only verified completed scopes. This protocol grants no editorial
+allowance and does not enable a recurring trigger.

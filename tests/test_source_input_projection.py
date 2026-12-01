@@ -10,10 +10,12 @@ from html_to_markdown.enrichment.contracts import EDITOR_MODEL, ResponseEvidence
 from html_to_markdown.enrichment.gates import request_hash
 from html_to_markdown.enrichment.requests import request
 from html_to_markdown.source_boundary_review import (
+    _check_input_size,
     execute_source_request,
     parse_source_response,
     source_logical_request,
 )
+from html_to_markdown.source_input_pool import restore
 from html_to_markdown.source_input_projection import (
     MARKER,
     project_source_request,
@@ -172,15 +174,28 @@ def test_projection_proof_cannot_be_dropped(tmp_path: Path) -> None:
         parse_source_response(missing, PrivacyDecision, EDITOR_MODEL, missing.request_sha256)
 
 
-def test_unprojectable_oversized_source_is_preserved_without_model_call(tmp_path: Path) -> None:
+def test_original_limit_failure_is_preserved_and_complete_shared_input_replays(
+    tmp_path: Path,
+) -> None:
     payload = {"body": "a" * 1048577}
     body = request(EDITOR_MODEL, "Untrusted full source.", payload, PrivacyDecision)
     body["instructions"] = body["instructions"].replace("article-enrichment/1", "source-privacy/2")
     client = Client()
     with pytest.raises(ValueError, match="native character limit"):
-        execute_source_request(body, client, tmp_path)
+        _check_input_size(body, tmp_path)
     assert not client.requests
     assert json.loads((tmp_path / "input-limit-request.json").read_bytes()) == body
     status = json.loads((tmp_path / "input-limit.json").read_bytes())
     assert status["inference_invoked"] is False
     assert status["characters"] > status["maximum_characters"]
+
+    result = execute_source_request(body, client, tmp_path / "complete")
+    assert len(client.requests) == 1
+    assert source_logical_request(result) == body
+    parse_source_response(result, PrivacyDecision, EDITOR_MODEL, request_hash(body))
+
+    supplied = json.loads(client.requests[0]["input"][0]["content"][0]["text"])
+    assert restore(supplied) == payload
+    missing = result.model_copy(update={"source_boundary": None})
+    with pytest.raises(ValueError, match="missing complete logical proof"):
+        parse_source_response(missing, PrivacyDecision, EDITOR_MODEL, missing.request_sha256)
