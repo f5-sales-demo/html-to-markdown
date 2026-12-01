@@ -340,7 +340,7 @@ def test_changed_body_rebuilds_complete_description_without_generated_references
     (path.parent / "assets").mkdir()
     (path.parent / "assets/diagram.png").write_bytes(b"image bytes")
     metadata, _ = split_document(path.read_text())
-    metadata["description"] = "Original summary referencing a replaced API destination."
+    metadata["description"] = f"Original summary referencing {LEGACY}/http-loadbalancer#Create."
     path.write_text(serialize_document(PageMetadata.model_validate(metadata), body))
     migrate_content(tmp_path, policy=policy)
     metadata, migrated = split_document(path.read_text())
@@ -420,3 +420,76 @@ def test_explicit_operation_can_supply_a_grounded_related_reference(
     assert f"[the operation]({DEST})" in body
     assert "Related API reference" in body
     assert body.count(DEST) == 2
+
+
+def test_reference_only_migration_preserves_grounded_summary_above_date_chrome(
+    tmp_path: Path, policy: ContentPolicy
+) -> None:
+    body = (
+        "# Configure SSO\n\n"
+        "Published April 5, 2023 | Last modified November 24, 2026\n\n"
+        "## Objective\n\n"
+        "Configure single sign-on before enabling application access.\n\n"
+        f"See [operation]({LEGACY}/http-loadbalancer#Create).\n"
+    )
+    path = write_doc(tmp_path, "https://docs.cloud.f5.com/docs-v2/how-to/guide", body)
+    metadata, _ = split_document(path.read_text())
+    metadata["description"] = "Configure single sign-on."
+    path.write_text(serialize_document(PageMetadata.model_validate(metadata), body))
+    migrate_content(tmp_path, policy=policy)
+    actual, retained = split_document(path.read_text())
+    assert actual["description"] == "Configure single sign-on."
+    assert "Published April 5, 2023 | Last modified November 24, 2026" in retained
+    assert DEST in retained and LEGACY not in retained
+    before = path.read_bytes()
+    migrate_content(tmp_path, policy=policy)
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("description", [None, "", " \u200b\t"])
+def test_missing_or_format_only_summary_uses_prose_after_date_chrome(
+    tmp_path: Path, policy: ContentPolicy, description: str | None
+) -> None:
+    paragraph = "Configure single sign-on before enabling application access."
+    body = (
+        "# Configure SSO\n\n"
+        "Published April 5, 2023 | Last modified November 24, 2026\n\n"
+        f"## Objective\n\n{paragraph}\n\n"
+        f"See [operation]({LEGACY}/http-loadbalancer#Create).\n"
+    )
+    path = write_doc(tmp_path, "https://docs.cloud.f5.com/docs-v2/how-to/guide", body)
+    metadata, _ = split_document(path.read_text())
+    metadata["description"] = description
+    path.write_text(serialize_document(PageMetadata.model_validate(metadata), body))
+    migrate_content(tmp_path, policy=policy)
+    actual, retained = split_document(path.read_text())
+    assert actual["description"] == paragraph
+    assert "Published April 5, 2023 | Last modified November 24, 2026" in retained
+
+
+def test_original_metadata_derivation_reconstructs_date_summary_for_replay(
+    tmp_path: Path, policy: ContentPolicy
+) -> None:
+    dates = "Published April 5, 2023 | Last modified November 24, 2026"
+    body = f"# SSO\n\n{dates}\n\nSee [operation]({LEGACY}/http-loadbalancer#Create).\n"
+    path = write_doc(tmp_path, "https://docs.cloud.f5.com/docs-v2/how-to/guide", body)
+    metadata, _ = split_document(path.read_text())
+    metadata["description"] = "Configure single sign-on."
+    path.write_text(serialize_document(PageMetadata.model_validate(metadata), body))
+    migrate_content(tmp_path, policy=policy, metadata_derivation_version=1)
+    actual, retained = split_document(path.read_text())
+    assert actual["description"] == dates
+    assert dates in retained and DEST in retained
+
+
+@pytest.mark.parametrize("version", [0, 3, True, "2"])
+def test_unknown_metadata_derivation_rejects_before_content_change(
+    tmp_path: Path, policy: ContentPolicy, version: object
+) -> None:
+    path = write_doc(
+        tmp_path, "https://docs.cloud.f5.com/docs-v2/how-to/guide", "# Guide\n\nComplete prose.\n"
+    )
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match="metadata derivation"):
+        migrate_content(tmp_path, policy=policy, metadata_derivation_version=version)  # type: ignore[arg-type]
+    assert path.read_bytes() == before
