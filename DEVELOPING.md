@@ -782,3 +782,21 @@ digests. Original attempt and feedback fields remain preserved, and exhaustion
 cannot be reduced by repair.
 The result remains queued for normal admission and independent replay; repair
 grants no approval or editing allowance and installs no recurring trigger.
+
+## Large curation media inputs
+
+Curation editor, independent section validation and actual-planner requests preserve complete
+article, policy and media inputs. Requests that exceed native image capacity use deterministic
+image-boundary reviews. Each original, privacy-transformed and retirement-transformed frame stays
+in one compared family, including repeated document placements and every actual final asset.
+Each bounded part receives complete text and pixels for isolated analysis and independent
+validation; scoped phase checks must pass before the actual final document response.
+The final review checks complete cross-part facts, privacy, retirement and technical coherence.
+Partial native evidence, missing frames or changed source relationships grant no admission.
+
+Original requests, responses, failed parts and editor ledgers remain private and replayable.
+An unfinished native part resumes its exact checkpoints; pre-inference capacity failures spend
+no editor correction. Initial editor proposals and at most two corrected proposals retain
+their original budget. Every new inference remains Sol High through the existing native route
+with four global jobs and no tools. Publication still requires independent source and planner
+acceptance; image descriptions and hashes alone establish neither privacy nor preservation.

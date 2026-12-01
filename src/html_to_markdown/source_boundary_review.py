@@ -11,6 +11,7 @@ from jsonschema import Draft202012Validator
 from pydantic import BaseModel, ConfigDict
 
 from .curation import json_bytes
+from .curation_input_pool import restore
 from .enrichment.analysis import sha
 from .enrichment.codex_client import is_transient_error
 from .enrichment.contracts import EDITOR_MODEL, VALIDATOR_MODEL, ResponseEvidence, StrictModel
@@ -288,6 +289,11 @@ def parse_source_response(
                     payload = json.loads(content["text"])
                 except ValueError:
                     continue
+                if (
+                    isinstance(payload, dict)
+                    and payload.get("representation") == "complete-curation-input/1"
+                ):
+                    payload = restore(payload)
                 if isinstance(payload, dict) and any(
                     marker in payload
                     for marker in (

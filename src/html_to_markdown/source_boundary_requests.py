@@ -11,6 +11,9 @@ from typing import Any
 from PIL import Image
 
 from .curation import json_bytes
+from .curation_input_capacity import fit_request
+from .curation_input_pool import restore
+from .curation_native_boundaries import curation_payload, frame_groups
 from .enrichment.analysis import sha
 from .enrichment.contracts import EDITOR_MODEL, VALIDATOR_MODEL, StrictModel
 from .enrichment.gates import request_hash
@@ -51,6 +54,13 @@ class PhaseCheck(StrictModel):
 
 def phase_checks(body: dict[str, Any]) -> list[str]:
     name = body["text"]["format"]["name"]
+    if name in {"renewalvalidation", "plannervalidation"}:
+        return [
+            "privacy_valid",
+            "retirement_valid",
+            "media_valid",
+            "technical_relationships_preserved",
+        ]
     if name == "admissionvalidation":
         return [
             "privacy_valid",
@@ -121,8 +131,23 @@ def image_positions(body: dict[str, Any]) -> list[dict[str, Any]]:
     return result
 
 
+def _payload(body: dict[str, Any]) -> dict[str, Any]:
+    value = json.loads(body["input"][0]["content"][0]["text"])
+    if not isinstance(value, dict):
+        raise ValueError("native boundary payload must be a complete object")
+    if value.get("representation") == "complete-curation-input/1":
+        restored = restore(value)
+        if not isinstance(restored, dict):
+            raise ValueError("native boundary restored payload must be a complete object")
+        return restored
+    return value
+
+
 def _groups(body: dict[str, Any], positions: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
-    payload = json.loads(body["input"][0]["content"][0]["text"])
+
+    if (curation := curation_payload(body)) is not None:
+        return frame_groups(body, positions, curation)
+    payload = _payload(body)
     source = payload.get("source", payload)
     candidate = payload.get("candidate", {})
     if source.get("media") and candidate.get("media"):
@@ -142,7 +167,7 @@ def _groups(body: dict[str, Any], positions: list[dict[str, Any]]) -> list[list[
 
 def boundary_plan(body: dict[str, Any]) -> dict[str, Any] | None:
     """Ordinary requests stay exact; only proven count/capacity failures are partitioned."""
-    payload = json.loads(body["input"][0]["content"][0]["text"])
+    payload = _payload(body)
     if isinstance(payload, dict) and MARKER in payload:
         raise ValueError("source boundary marker cannot be supplied by original document context")
     try:
@@ -244,6 +269,13 @@ coordinates. Missing or uncertain phase checks must fail. For proposal/classific
 source_evidence_complete attests only to complete source input evidence and grants no proposal
 approval. Give specific finding/payload/region feedback for each failed check. All comparisons use
 the original full phase context, existing policy and exact assigned placements."""
+        if body["text"]["format"]["name"] in {"renewalvalidation", "plannervalidation"}:
+            prompt += """
+For curation validation and actual-planner validation, inspect each exact original/privacy/retirement frame family and
+perform privacy_valid, retirement_valid, media_valid and technical_relationships_preserved against
+the complete policy, proposal and candidate stages. Reject a lost source field/state, unsupported
+retired mask/removal, missing necessary technical fact, residual credential or uncertain comparison.
+A description of the pixels alone cannot qualify a curation transformation."""
         schema, model = BoundaryValidation, VALIDATOR_MODEL
     result = request(model, prompt, payload, schema)
     result["instructions"] = result["instructions"].replace("article-enrichment/1", VERSION)
@@ -279,6 +311,8 @@ the original full phase context, existing policy and exact assigned placements."
         )
         defs = result["text"]["format"]["schema"]["$defs"]["VisualFact"]["properties"]
         defs["position"]["enum"] = [value["position"] for value in partition["positions"]]
+    if body["text"]["format"]["name"] in {"proposal", "renewalvalidation", "plannervalidation"}:
+        fit_request(result)
     # This assertion verifies exact attachments sent, not compressed byte size.
     native_visual_view(result)
     return result
@@ -288,7 +322,7 @@ def final_request(
     body: dict[str, Any], plan: dict[str, Any], parts: list[dict[str, Any]]
 ) -> dict[str, Any]:
     result = text_request(body)
-    payload = json.loads(result["input"][0]["content"][0]["text"])
+    payload = _payload(result)
     if MARKER in payload:
         raise ValueError("source boundary marker cannot be supplied by original document context")
     payload[MARKER] = {
@@ -320,4 +354,6 @@ acceptance. Existing correction-round and zero-credential-enforcement rules rema
         + "Prompt version: "
         + version
     )
+    if body["text"]["format"]["name"] in {"proposal", "renewalvalidation", "plannervalidation"}:
+        fit_request(result)
     return result

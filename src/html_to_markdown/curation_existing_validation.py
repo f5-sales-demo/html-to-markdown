@@ -18,8 +18,10 @@ from .curation_section_validation import validate_sections
 from .curation_source_proof import current_source_evidence
 from .enrichment.analysis import sha
 from .enrichment.contracts import EDITOR_MODEL, ResponseEvidence
-from .enrichment.gates import parse_response, request_hash
+from .enrichment.gates import request_hash
 from .enrichment.model_policy import compatible_request
+from .source_boundary_review import parse_source_response as parse_response
+from .source_boundary_review import source_logical_request
 
 
 def _write_once(path: Path, data: bytes) -> None:
@@ -92,9 +94,10 @@ def validate_existing_curation(
         raise ValueError("invalid selected original editor attempt")
     previous = original / f"attempt-{attempt:03d}"
     editor = ResponseEvidence.model_validate_json((previous / "editor.json").read_bytes())
-    decision = parse_response(editor, Proposal, EDITOR_MODEL, request_hash(editor.request))
+    logical_editor = source_logical_request(editor)
+    decision = parse_response(editor, Proposal, EDITOR_MODEL, request_hash(logical_editor))
     visual = json.loads((original / "visual.json").read_bytes())
-    payload = request_payload(editor.request)
+    payload = request_payload(logical_editor)
     feedback = payload["validation_feedback"]
     if (
         not isinstance(feedback, list)
@@ -104,12 +107,12 @@ def validate_existing_curation(
         raise ValueError("selected original feedback differs from the preserved attempt ledger")
     expected_editor = compatible_request(
         review_request(
-            context, visual, feedback=feedback, legacy_capacity=not indexed_input(editor.request)
+            context, visual, feedback=feedback, legacy_capacity=not indexed_input(logical_editor)
         ),
-        editor.request,
+        logical_editor,
     )
     if (
-        editor.request != expected_editor
+        logical_editor != expected_editor
         or decision.binding_sha256 != original_pin
         or decision.unresolved
     ):

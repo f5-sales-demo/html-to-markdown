@@ -27,10 +27,11 @@ from .curation_transport_continuation import verify_transport_context
 from .enrichment.clients import client_for_host
 from .enrichment.codex_client import CodexClient
 from .enrichment.contracts import EDITOR_MODEL, VALIDATOR_MODEL, ResponseEvidence
-from .enrichment.gates import parse_response, request_hash
+from .enrichment.gates import request_hash
 from .errors import TransportFailure
 from .media_observation_jobs import RequestExecutor
 from .reference_repair_review import validate_reference_repair
+from .source_boundary_review import parse_source_response as parse_response
 
 __all__ = ["TransportFailure", "review_batch", "run_renewal", "replay_renewal", "_execute", "_save"]
 
