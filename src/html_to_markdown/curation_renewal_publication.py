@@ -21,12 +21,14 @@ from .curation_renewal_review import (
     candidate_fact_blocks,
     fact_blocks,
     fact_schema,
+    fit_complete_curation,
 )
 from .enrichment.analysis import sha
 from .enrichment.contracts import VALIDATOR_MODEL, ResponseEvidence
-from .enrichment.gates import parse_response, request_hash, technical_payloads
+from .enrichment.gates import request_hash, technical_payloads
 from .enrichment.requests import request
 from .media_observation_jobs import RequestExecutor
+from .source_boundary_review import parse_source_response as parse_response
 from .source_review import CREDENTIALS, FindingDecision
 
 
@@ -76,10 +78,7 @@ def _fit_planner_request(result: dict[str, Any], payload: dict[str, Any]) -> Non
         "\nPrompt version: ",
         1,
     )
-    if _request_characters(result) > 1048576:
-        raise ReviewCapacityRequired(
-            "complete actual-planner review exceeds native input capacity; section-boundary review required"
-        )
+    fit_complete_curation(result)
 
 
 def planner_request(
@@ -152,7 +151,13 @@ failed preservation requires rejection and explicit failures. Return only the su
         "output_sha256": sha(json_bytes(candidate)),
     }.items():
         shape[key]["enum"] = [value]
-    _fit_planner_request(body, payload)
+    try:
+        _fit_planner_request(body, payload)
+        fit_complete_curation(body)
+    except ReviewCapacityRequired as failure:
+        raise ReviewCapacityRequired(
+            "complete actual-planner native review: " + str(failure)
+        ) from failure
     return body
 
 

@@ -13,11 +13,58 @@ from .curation_renewal_evidence import index_candidate_stages
 from .enrichment.analysis import sha
 from .enrichment.contracts import EDITOR_MODEL, VALIDATOR_MODEL, StrictModel
 from .enrichment.contracts_v2 import FactV2
+from .enrichment.native_visuals import NativeVisualCapacityRequired, native_visual_view
 from .enrichment.requests import request
+from .source_boundary_requests import boundary_plan
 
 
 class ReviewCapacityRequired(ValueError):
     """Complete input needs a section-boundary review before inference can proceed."""
+
+
+def _retirement_labels(body: dict[str, Any], candidate: dict[str, Any]) -> None:
+    """Bind derivative images to the exact in-memory compiler order before JSON sorting."""
+    transformations = list(candidate.get("media_transforms", {}).items())
+    if not transformations:
+        return
+    content = body["input"][0]["content"]
+    if any(value.get("text", "").startswith("retirement-media/") for value in content):
+        return
+    selected = [
+        index
+        for index, value in enumerate(content)
+        if value["type"] == "input_image"
+        and (index == 0 or content[index - 1].get("type") != "input_text")
+    ]
+    if len(selected) != len(transformations):
+        raise ReviewCapacityRequired("retirement derivative native placement coverage changed")
+    for index, (source, transformation) in reversed(
+        list(zip(selected, transformations, strict=True))
+    ):
+        content.insert(
+            index,
+            {
+                "type": "input_text",
+                "text": "retirement-media/" + source + "/" + transformation["output_sha256"] + "/0",
+            },
+        )
+
+
+def fit_complete_curation(body: dict[str, Any], candidate: dict[str, Any] | None = None) -> None:
+    """Fit complete text and qualify all deferred native frame families before inference."""
+    try:
+        fit_request(body, allow_image_boundaries=True)
+        native_visual_view(body)
+    except CompleteInputCapacityRequired as failure:
+        raise ReviewCapacityRequired(str(failure)) from failure
+    except NativeVisualCapacityRequired:
+        if candidate is not None:
+            _retirement_labels(body, candidate)
+            fit_request(body, allow_image_boundaries=True)
+    try:
+        boundary_plan(body)
+    except ValueError as failure:
+        raise ReviewCapacityRequired(str(failure)) from failure
 
 
 def _request_characters(body: dict[str, Any]) -> int:
@@ -80,7 +127,7 @@ def _fit_review_request(result: dict[str, Any], payload: dict[str, Any]) -> None
         )
     if _request_characters(result) > 1048576:
         try:
-            fit_request(result)
+            fit_complete_curation(result, payload.get("candidate"))
         except CompleteInputCapacityRequired as failure:
             raise ReviewCapacityRequired(str(failure)) from failure
 
@@ -320,7 +367,7 @@ before publication; independent approval here cannot waive those gates."""
         _fit_review_request(result, payload)
     if not legacy_capacity:
         try:
-            fit_request(result)
+            fit_complete_curation(result, candidate)
         except CompleteInputCapacityRequired as failure:
             raise ReviewCapacityRequired(str(failure)) from failure
     return result

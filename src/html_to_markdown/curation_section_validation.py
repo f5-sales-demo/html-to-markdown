@@ -17,6 +17,7 @@ from .curation_input_capacity import (
     native_characters,
     request_payload,
 )
+from .curation_model_evidence import execute as execute_curation
 from .curation_renewal_evidence import restore_candidate_stages
 from .curation_renewal_review import (
     RenewalValidation,
@@ -26,8 +27,10 @@ from .curation_renewal_review import (
 )
 from .enrichment.analysis import sha
 from .enrichment.contracts import VALIDATOR_MODEL, ResponseEvidence
-from .enrichment.gates import parse_response, request_hash
+from .enrichment.gates import request_hash
 from .errors import TransportFailure
+from .source_boundary_review import parse_source_response as parse_response
+from .source_boundary_review import source_logical_request
 
 VERSION = "curation-section-validation/1"
 FACT_LIMIT = 48
@@ -156,7 +159,7 @@ def _scope_request(
     )
     body["input"][0]["content"][0]["text"] = json.dumps(payload, sort_keys=True, ensure_ascii=False)
     if not legacy_capacity:
-        fit_request(body)
+        fit_request(body, allow_image_boundaries=True)
     if _request_characters(body) > 1048576:
         raise ValueError("complete section review exceeds native input capacity")
     return body
@@ -168,21 +171,17 @@ def _execute(path: Path, body: dict[str, Any], client: Any) -> ResponseEvidence:
     if path.exists():
         saved = ResponseEvidence.model_validate_json(path.read_bytes())
         if not saved.error:
-            if saved.request != body:
+            if source_logical_request(saved) != body:
                 raise ValueError("stale section review request")
             return saved
     if client is None:
         raise ValueError("complete section review evidence is unavailable")
     request_payload(body)
-    if native_characters(body) > MAXIMUM_CHARACTERS:
+    if native_characters(body, allow_image_boundaries=True) > MAXIMUM_CHARACTERS:
         raise CompleteInputCapacityRequired(
             "unfinished legacy section exceeds native capacity; current validation required"
         )
-    evidence = ResponseEvidence.model_validate(client.execute(body))
-    if path.exists():
-        previous = path.read_bytes()
-        atomic_private(path.parent / "history" / (sha(previous) + ".json"), previous)
-    atomic_private(path, json_bytes(evidence.model_dump(mode="json")))
+    evidence = execute_curation(path, body, client)
     if evidence.error:
         raise TransportFailure("section validation transport failed; original editor is unchanged")
     return evidence

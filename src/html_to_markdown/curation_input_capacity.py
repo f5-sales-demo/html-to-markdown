@@ -42,7 +42,7 @@ def request_payload(body: dict[str, Any]) -> dict[str, Any]:
     return payload
 
 
-def native_characters(body: dict[str, Any]) -> int:
+def native_characters(body: dict[str, Any], *, allow_image_boundaries: bool = False) -> int:
     """Measure all actual native text positions plus the complete visual manifest."""
     texts = [
         content["text"]
@@ -50,7 +50,12 @@ def native_characters(body: dict[str, Any]) -> int:
         for content in item["content"]
         if content["type"] == "input_text"
     ]
-    _, manifest = native_visual_view(body)
+    try:
+        _, manifest = native_visual_view(body)
+    except NativeVisualCapacityRequired:
+        if not allow_image_boundaries:
+            raise
+        manifest = None
     if manifest is not None:
         texts.append(visual_manifest_text(manifest))
     return len("\n\n".join(texts))
@@ -62,11 +67,11 @@ def indexed_input(body: dict[str, Any]) -> bool:
     return isinstance(payload, dict) and payload.get("representation") == VERSION
 
 
-def fit_request(body: dict[str, Any]) -> None:
+def fit_request(body: dict[str, Any], *, allow_image_boundaries: bool = False) -> None:
     """Only oversized requests change representation; every value restores exactly."""
     payload = request_payload(body)
     try:
-        characters = native_characters(body)
+        characters = native_characters(body, allow_image_boundaries=allow_image_boundaries)
     except NativeVisualCapacityRequired as failure:
         raise CompleteInputCapacityRequired(str(failure)) from failure
     if characters <= MAXIMUM_CHARACTERS:
@@ -80,7 +85,7 @@ def fit_request(body: dict[str, Any]) -> None:
         if not marker:
             raise ValueError("curation request lacks a guarded prompt version")
         body["instructions"] = prompt + ANNOTATION + marker + version
-    if native_characters(body) > MAXIMUM_CHARACTERS:
+    if native_characters(body, allow_image_boundaries=allow_image_boundaries) > MAXIMUM_CHARACTERS:
         raise CompleteInputCapacityRequired(
             "complete curation input exceeds native character capacity; distinct values preserved"
         )
