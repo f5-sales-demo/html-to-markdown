@@ -41,7 +41,12 @@ from .source_candidate import article_html as _article_html
 from .source_candidate import media_context as _candidate_media_context
 from .source_candidate import render_source_proposal as _render_source_proposal
 from .source_candidate import retirement_rules as _retirement_rules
-from .source_curation import CurationRequired, preview_curation, record_exception
+from .source_curation import (
+    CurationRequired,
+    preview_curation,
+    record_exception,
+    replay_metadata_version,
+)
 from .source_exclusion import MARKER as EXCLUSION_MARKER
 from .source_exclusion import eligible as exclusion_eligible
 from .source_exclusion import read_relevance, review_exclusion
@@ -429,6 +434,11 @@ def _review_one(
                     output,
                     files,
                     saved["item"].get("published_path", saved["item"]["article_path"]),
+                    **(
+                        {"metadata_derivation_version": 1}
+                        if replay_metadata_version(saved, context, phase) == 1
+                        else {}
+                    ),
                 )
             body = _request(
                 VALIDATOR_MODEL,

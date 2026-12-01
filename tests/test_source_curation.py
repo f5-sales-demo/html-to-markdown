@@ -72,3 +72,25 @@ def test_successful_replay_resolves_queue_and_preserves_previous_failure(tmp_pat
     assert replay == preview
     assert (tmp_path / "curation-exceptions.json").read_bytes() == json_bytes({})
     assert len(list((tmp_path / "curation-history").glob("*.json"))) == 1
+
+
+def test_new_preview_declares_corrected_metadata_and_original_mode_stays_explicit(
+    tmp_path: Path,
+) -> None:
+    files = source(
+        "# Service reference\n\nPublished April 5, 2023 | Last modified November 24, 2026\n\n"
+        "Configure service access before changing policy.\n\n"
+        "https://docs.cloud.f5.com/docs-v2/api/http-loadbalancer#Create\n"
+    )
+    original = files[ARTICLE]
+    current = preview_curation(tmp_path / "current", files, ARTICLE)
+    legacy = preview_curation(tmp_path / "legacy", files, ARTICLE, metadata_derivation_version=1)
+    assert current["metadata_derivation_version"] == 2
+    assert current["metadata"]["description"] == "Configure service access before changing policy."
+    assert "metadata_derivation_version" not in legacy
+    assert legacy["metadata"]["description"] == (
+        "Published April 5, 2023 | Last modified November 24, 2026"
+    )
+    assert current["body"] == legacy["body"] and files[ARTICLE] == original
+    assert current["source_files_sha256"] == legacy["source_files_sha256"]
+    assert current["curation_sha256"] != legacy["curation_sha256"]

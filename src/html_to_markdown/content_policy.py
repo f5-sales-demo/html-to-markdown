@@ -342,7 +342,7 @@ def project_api_body(
     return migrated, mappings, related
 
 
-def _description(body: str) -> str | None:
+def _description(body: str, *, metadata_derivation_version: int = 2) -> str | None:
     """Derive a complete retained prose paragraph without clipping technical values."""
     previous = ""
     for token in MarkdownIt().parse(body.split(SECTION, 1)[0]):
@@ -357,6 +357,12 @@ def _description(body: str) -> str | None:
                 not character.isspace() and unicodedata.category(character) != "Cf"
                 for character in description
             ):
+                if metadata_derivation_version == 2 and re.fullmatch(
+                    r"Published [A-Z][a-z]+ \d{1,2}, \d{4} \| "
+                    r"Last modified [A-Z][a-z]+ \d{1,2}, \d{4}",
+                    description,
+                ):
+                    continue
                 return description
         previous = token.type
     return None
@@ -397,10 +403,17 @@ def migrate_content(
     policy: ContentPolicy | None = None,
     curation_policy: CurationPolicy | None = None,
     apply: bool = True,
+    metadata_derivation_version: int = 2,
 ) -> dict[str, Any]:
     """Examine or apply a snapshot transaction without fetching any input."""
-    # One transaction keeps document, asset and evidence counts consistent.
     # pylint: disable=too-many-locals,too-many-branches,too-many-statements
+    if (
+        isinstance(metadata_derivation_version, bool)
+        or not isinstance(metadata_derivation_version, int)
+        or metadata_derivation_version not in {1, 2}
+    ):
+        raise ValueError("unknown API migration metadata derivation version")
+    # One transaction keeps document, asset and evidence counts consistent.
     if (output / "refresh-state.json").is_file():
         from .refresh import verify_refresh  # pylint: disable=import-outside-toplevel
 
@@ -517,8 +530,20 @@ def migrate_content(
                 "output_sha256": _digest(migrated.encode()),
             }
         )
-        if migrated != body or not metadata.description:
-            metadata.description = _description(migrated)
+        description = metadata.description or ""
+        refresh_description = (
+            migrated != body or not metadata.description
+            if metadata_derivation_version == 1
+            else not any(
+                not character.isspace() and unicodedata.category(character) != "Cf"
+                for character in description
+            )
+            or (migrated != body and rewrite_text(description, url, active)[0] != description)
+        )
+        if refresh_description:
+            metadata.description = _description(
+                migrated, metadata_derivation_version=metadata_derivation_version
+            )
         metadata.related_documents = [
             item for item in metadata.related_documents if not active.excludes(item.canonical_url)
         ]
