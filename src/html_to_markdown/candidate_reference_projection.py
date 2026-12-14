@@ -23,8 +23,15 @@ def project_candidate_references(body: dict[str, Any]) -> dict[str, Any] | None:
         if marker is not None:
             raise ValueError("candidate reference projection has the wrong phase")
         return None
+    if "FactV2" not in shape.get("schema", {}).get("$defs", {}):
+        if marker is not None:
+            raise ValueError("candidate reference projection has the wrong schema")
+        return None
     payload = request_payload(body)
-    candidate = restore_candidate_stages(payload)
+    try:
+        candidate = restore_candidate_stages(payload)
+    except (KeyError, TypeError) as error:
+        raise ValueError("complete candidate body is missing") from error
     text = candidate.get("body")
     if not isinstance(text, str):
         raise ValueError("complete candidate body is missing")

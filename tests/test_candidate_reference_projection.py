@@ -142,3 +142,44 @@ def test_actual_response_has_a_separate_complete_logical_proof(tmp_path):
     directory = tmp_path / refs.VERSION.replace("/", "-")
     assert json.loads((directory / "logical-request.json").read_bytes()) == body
     assert json.loads((directory / "projected-request.json").read_bytes()) == calls[0]
+
+
+def test_unrelated_schema_with_renewal_phase_keeps_its_original_guards():
+    _, body = inputs()
+    body["text"]["format"]["schema"] = {"type": "object"}
+    assert refs.project_candidate_references(body) is None
+
+
+def test_validation_schema_without_candidate_rejects():
+    _, body = inputs()
+    payload = request_payload(body)
+    payload.pop("candidate")
+    body["input"][0]["content"][0]["text"] = json.dumps(payload)
+    with pytest.raises(ValueError, match="complete candidate body"):
+        refs.project_candidate_references(body)
+
+
+def test_candidate_projection_and_lossless_source_proof_compose(tmp_path):
+    from test_source_provenance_projection import logical_request
+
+    from html_to_markdown.curation_renewal_review import RenewalValidation
+    from html_to_markdown.source_boundary_review import (
+        execute_source_request,
+        parse_source_response,
+    )
+
+    _, body = inputs()
+    payload = request_payload(body)
+    payload["replacement_provenance"] = request_payload(logical_request())["replacement_provenance"]
+    body["input"][0]["content"][0]["text"] = json.dumps(payload)
+
+    class IndependentClient:
+        def execute(self, actual):
+            # Native input may use the lossless source registry; the complete
+            # original fixture remains the independent validator result here.
+            return Client.evidence(actual, fixtures.validation(payload, payload["candidate"]))
+
+    evidence = execute_source_request(body, IndependentClient(), tmp_path)
+    assert evidence.source_boundary["version"] == refs.VERSION
+    assert evidence.source_boundary["boundary"]["version"] == "source-provenance-projection/1"
+    assert parse_source_response(evidence, RenewalValidation, body["model"], body).approved
