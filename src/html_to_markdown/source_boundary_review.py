@@ -578,8 +578,15 @@ def _execute_native_source_request(
             raise ValueError("preserved complete source boundary request changed")
         if not path.exists():
             atomic_write(path, raw)
-    from .source_boundary_limitations import Proof, analysis_body, contract, review_part  # pylint: disable=import-outside-toplevel
-    from .source_boundary_limitations import final_body as limited_final  # pylint: disable=import-outside-toplevel
+    from .source_boundary_limitations import (  # pylint: disable=import-outside-toplevel
+        Proof,
+        analysis_body,
+        contract,
+        review_part,
+    )
+    from .source_boundary_limitations import (
+        final_body as limited_final,  # pylint: disable=import-outside-toplevel
+    )
 
     parts = []
     summaries = []
