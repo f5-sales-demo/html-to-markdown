@@ -121,6 +121,13 @@ def has_retryable_boundary(saved: dict[str, Any]) -> bool:
 
 
 def source_logical_request(evidence: ResponseEvidence) -> dict[str, Any]:
+    if (
+        evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/2"
+    ):
+        from .source_boundary_limitations import Proof  # pylint: disable=import-outside-toplevel
+
+        return Proof.model_validate(evidence.source_boundary).logical_request
     if evidence.source_boundary is not None:
         if evidence.source_boundary.get("version") == TEXT_VERSION:
             return TextProof.model_validate(evidence.source_boundary).logical_request
@@ -230,6 +237,13 @@ def _summary(
 
 def validate_boundary_evidence(evidence: ResponseEvidence) -> dict[str, Any]:
     """Reconstruct every leaf request and final actual request; no response is rebound."""
+    if (
+        evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/2"
+    ):
+        from .source_boundary_limitations import replay  # pylint: disable=import-outside-toplevel
+
+        return replay(evidence)
     if evidence.source_boundary and evidence.source_boundary.get("version") == TEXT_VERSION:
         return validate_text_evidence(evidence, validate_boundary_evidence, _text_visual_groups)
     if evidence.source_boundary and evidence.source_boundary.get("version") == METADATA_VERSION:
@@ -522,6 +536,8 @@ def _execute_shared_source(
     return result
 
 
+# All native proof versions share the same complete-source execution envelope.
+# pylint: disable-next=too-many-locals
 def _execute_native_source_request(
     body: dict[str, Any], client: Any, checkpoint: Path
 ) -> ResponseEvidence:
@@ -562,16 +578,51 @@ def _execute_native_source_request(
             raise ValueError("preserved complete source boundary request changed")
         if not path.exists():
             atomic_write(path, raw)
+    from .source_boundary_limitations import (  # pylint: disable=import-outside-toplevel
+        Proof,
+        contract,
+        review_part,
+    )
+
+    # pylint: disable-next=import-outside-toplevel
+    from .source_boundary_limitations import (
+        final_body as limited_final,  # pylint: disable=import-outside-toplevel
+    )
+
     parts = []
     summaries = []
     for part in plan["partitions"]:
-        evidence, summary = _review_partition(body, plan, part, client, checkpoint)
+        evidence, summary = review_part(body, plan, part, client, checkpoint)
         parts.append(evidence)
         summaries.append(summary)
-    final_body = final_request(body, plan, summaries)
+    limited = any(
+        part.mode != "legacy" or part.analysis.request != partition_request(body, plan, scope)
+        for part, scope in zip(parts, plan["partitions"], strict=True)
+    )
+    final_body = (
+        limited_final(body, plan, summaries) if limited else final_request(body, plan, summaries)
+    )
     _check_input_size(final_body, checkpoint)
     final = ResponseEvidence.model_validate(client.execute(final_body))
-    proof = BoundaryProof(version=VERSION, logical_request=body, coverage_plan=plan, parts=parts)
+    proof = (
+        Proof(
+            version="source-native-boundaries/2",
+            logical_request=body,
+            coverage_plan=plan,
+            parts=parts,
+            contract_sha256=contract(),
+        )
+        if limited
+        else BoundaryProof(
+            version=VERSION,
+            logical_request=body,
+            coverage_plan=plan,
+            parts=[
+                BoundaryPartEvidence(analysis=part.analysis, validation=part.validation)
+                for part in parts
+            ],
+        )
+    )
     result = final.model_copy(update={"source_boundary": proof.model_dump(mode="json")})
     atomic_write(checkpoint / "final-response.json", json_bytes(result.model_dump(mode="json")))
     return result
