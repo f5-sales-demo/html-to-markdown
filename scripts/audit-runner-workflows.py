@@ -105,6 +105,86 @@ CANONICAL_SUPER_LINTER_INPUTS = {
 }
 # fmt: on
 XCSH_REPOSITORY = "f5-sales-demo/xcsh"
+XCSH_ARM64_SIGNING_WORKFLOW = ".github/workflows/macos-release-signing.yml"
+XCSH_ARM64_SIGNING_ROUTE = {
+    "group": "xcsh-imac-release",
+    "labels": "xcsh-imac-release-arm64",
+}
+XCSH_ARM64_SIGNING_GUARD = (
+    "${{ inputs.release_arch == 'arm64' && "
+    "github.repository == 'f5-sales-demo/xcsh' && "
+    "((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || "
+    "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}"
+)
+XCSH_ARM64_VERIFY_WORKFLOW = ".github/workflows/macos-release-verification.yml"
+XCSH_X64_QUALIFY_WORKFLOW = ".github/workflows/macos-x64-qualification.yml"
+XCSH_X64_CI_WORKFLOW = ".github/workflows/macos-x64-ci.yml"
+XCSH_X64_ROUTE = {"group": "xcsh-imac-x64", "labels": "xcsh-imac-x64"}
+XCSH_ARM64_VERIFY_GUARD = (
+    "${{ github.repository == 'f5-sales-demo/xcsh' && "
+    "((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && "
+    "startsWith(github.workflow_ref, 'f5-sales-demo/xcsh/.github/workflows/ci.yml@refs/tags/v')) || "
+    "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && "
+    "((inputs.rehearsal && github.workflow_ref == "
+    "'f5-sales-demo/xcsh/.github/workflows/macos-release-rehearsal.yml@refs/heads/main') || "
+    "(!inputs.rehearsal && github.workflow_ref == "
+    "'f5-sales-demo/xcsh/.github/workflows/release-github-backfill.yml@refs/heads/main')))) }}"
+)
+XCSH_X64_QUALIFY_GUARD = (
+    "github.repository == 'f5-sales-demo/xcsh' && github.event_name == 'workflow_dispatch' && "
+    "github.ref == 'refs/heads/main'"
+)
+XCSH_X64_CI_GUARD = (
+    "${{ github.repository == 'f5-sales-demo/xcsh' && github.ref == 'refs/heads/main' && "
+    "vars.XCSH_ROSETTA_X64_CI == 'true' && "
+    "((inputs.suite == 'image' && github.workflow_ref == "
+    "'f5-sales-demo/xcsh/.github/workflows/ci.yml@refs/heads/main' && "
+    "(github.event_name == 'push' || github.event_name == 'workflow_dispatch')) || "
+    "(inputs.suite == 'zig' && github.workflow_ref == "
+    "'f5-sales-demo/xcsh/.github/workflows/zig-cache-prime.yml@refs/heads/main' && "
+    "(github.event_name == 'push' || github.event_name == 'schedule' || "
+    "github.event_name == 'workflow_dispatch'))) }}"
+)
+XCSH_RELEASE_PUBLISHERS = {
+    (".github/workflows/ci.yml", "create-release"),
+    (".github/workflows/ci.yml", "update-homebrew"),
+    (".github/workflows/release-github-backfill.yml", "backfill"),
+}
+XCSH_IMAC_LABEL = "xcsh-imac-arm64"
+XCSH_IMAC_MATRIX_ROUTE = (
+    f"matrix.os == 'xcode-27' && github.repository == '{XCSH_REPOSITORY}' && "
+)  # fmt: skip
+XCSH_IMAC_TAG_GUARD = (
+    "(github.event_name == 'push' || github.event_name == 'workflow_dispatch') && "
+    "startsWith(github.ref, 'refs/tags/v')"
+)  # fmt: skip
+XCSH_IMAC_JOBS = {
+    (".github/workflows/ci.yml", "image-runtime"): (
+        DEFAULT_BRANCH_DOCKER_GUARD,
+        "matrix.os",
+    ),
+    (".github/workflows/ci.yml", "native"): (
+        DEFAULT_BRANCH_DOCKER_GUARD,
+        "matrix.runner || matrix.os",
+    ),
+    (".github/workflows/ci.yml", "verify-standalone-install"): (
+        XCSH_IMAC_TAG_GUARD,
+        "matrix.os",
+    ),
+    (".github/workflows/ci.yml", "verify-homebrew-install"): (
+        XCSH_IMAC_TAG_GUARD,
+        "matrix.os",
+    ),
+    (".github/workflows/release-homebrew-backfill.yml", "verify-homebrew-install"): (
+        "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'",
+        "matrix.os",
+    ),
+    (".github/workflows/zig-cache-prime.yml", "prime"): (
+        "(github.event_name == 'push' || github.event_name == 'schedule' || "
+        "github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'",
+        "matrix.os",
+    ),
+}
 XCSH_COMPUTE_WORKFLOW = ".github/workflows/compute-benchmark.yml"
 XCSH_MANUAL_COMPUTE_ROUTE_EXPRESSION = "${{ needs.prepare.outputs.runner_label }}"
 XCSH_MANUAL_COMPUTE_ROUTE_LABELS = {
@@ -235,6 +315,8 @@ MANAGED_ARC_COHORT = frozenset(
         "client-side-defense",
         "custom-responses",
         "prompt-charity",
+        "ansible",
+        "order-of-operations",
         "ddos",
         "demo-resource-template",
         "demo-resources",
@@ -985,6 +1067,87 @@ def trigger_names(workflow):
     raise AuditError("workflow trigger is malformed")
 
 
+def allows_xcsh_arm64_signing(repository, relative, job_id, job, workflow):
+    """Authorize only the release job in the protected xcsh reusable workflow."""
+    on = workflow_on(workflow)
+    condition = job.get("if")
+    return (
+        repository == XCSH_REPOSITORY
+        and relative == XCSH_ARM64_SIGNING_WORKFLOW
+        and job_id == "sign-arm64"
+        and isinstance(on, dict)
+        and set(on) == {"workflow_call"}
+        and job.get("runs-on") == XCSH_ARM64_SIGNING_ROUTE
+        and job.get("environment") == "release"
+        and job.get("permissions", workflow.get("permissions"))
+        == {
+            "actions": "read",
+            "contents": "read",
+        }
+        and isinstance(condition, str)
+        and " ".join(condition.split()) == XCSH_ARM64_SIGNING_GUARD
+    )
+
+
+def allows_xcsh_read_only_mac(repository, relative, job_id, job, workflow):
+    """Authorize each dedicated Mac runner job with its exact read-only guard."""
+    jobs = {
+        (XCSH_ARM64_VERIFY_WORKFLOW, "verify"): (
+            XCSH_ARM64_SIGNING_ROUTE,
+            "workflow_call",
+            XCSH_ARM64_VERIFY_GUARD,
+            {"actions": "read", "contents": "read"},
+        ),
+        (XCSH_X64_QUALIFY_WORKFLOW, "rosetta"): (
+            XCSH_X64_ROUTE,
+            "workflow_dispatch",
+            XCSH_X64_QUALIFY_GUARD,
+            {"contents": "read"},
+        ),
+        (XCSH_X64_CI_WORKFLOW, "run"): (
+            XCSH_X64_ROUTE,
+            "workflow_call",
+            XCSH_X64_CI_GUARD,
+            {"contents": "read"},
+        ),
+    }
+    contract = jobs.get((relative, job_id))
+    if repository != XCSH_REPOSITORY or contract is None:
+        return False
+    route, trigger, guard, permissions = contract
+    on = workflow_on(workflow)
+    condition = job.get("if")
+    return (
+        isinstance(on, dict)
+        and set(on) == {trigger}
+        and not (on[trigger] or {}).get("secrets")
+        and job.get("runs-on") == route
+        and "environment" not in job
+        and "secrets" not in job
+        and not re.search(r"secrets\s*[.\[]", json.dumps(job), re.IGNORECASE)
+        and job.get("permissions", workflow.get("permissions")) == permissions
+        and isinstance(condition, str)
+        and " ".join(condition.split()) == guard
+    )
+
+
+def audit_xcsh_imac_route(repository, relative, job_id, job):
+    """Keep the personal iMac out of the hosted matrix's fallback routes."""
+    runs_on = job.get("runs-on")
+    if XCSH_IMAC_LABEL in json.dumps(job.get("strategy")).lower():
+        return "the xcsh iMac label cannot be supplied by a matrix"
+    if XCSH_IMAC_LABEL not in json.dumps(runs_on).lower():
+        return None
+    route = XCSH_IMAC_JOBS.get((relative, job_id))
+    if repository == XCSH_REPOSITORY and route and isinstance(runs_on, str):
+        guard, fallback = route
+        trusted_arm64 = f"{XCSH_IMAC_MATRIX_ROUTE}({guard})"
+        expected = f"${{{{ {trusted_arm64} && '{XCSH_IMAC_LABEL}' || {fallback} }}}}"
+        if " ".join(runs_on.split()) == expected:
+            return None
+    return "the xcsh iMac label requires an approved macOS matrix job and trust guard"
+
+
 def dependency_names(job):
     needs = job.get("needs") if isinstance(job, dict) else None
     if isinstance(needs, str):
@@ -1123,6 +1286,9 @@ def audit_job(  # noqa: PLR0917
     errors = []
     if not isinstance(job, dict):
         return [f"{relative}/{job_id}: job must be an object"]
+    imac_error = audit_xcsh_imac_route(repository, relative, job_id, job)
+    if imac_error is not None:
+        errors.append(f"{relative}/{job_id}: {imac_error}")
     if "uses" in job:
         try:
             remote_dependency(job["uses"])
@@ -1136,7 +1302,20 @@ def audit_job(  # noqa: PLR0917
         return errors
     runs_on = scoped_route_label(repository, relative, job_id, job.get("runs-on"))
     exception = exception_for(exceptions, relative, job_id)
-    if exception is not None:
+    if isinstance(runs_on, dict):
+        if not (
+            allows_xcsh_arm64_signing(repository, relative, job_id, job, workflow)
+            or allows_xcsh_read_only_mac(repository, relative, job_id, job, workflow)
+        ):
+            message = "unapproved runner group or source guard"
+            errors.append(f"{relative}/{job_id}: {message}")
+        if any(map(step_requires_docker, job.get("steps", []))):
+            message = "the restricted Mac runner has no Docker socket"
+            errors.append(f"{relative}/{job_id}: {message}")
+        if any(map(step_has_privileged_package_install, job.get("steps", []))):
+            message = "the restricted Mac runner cannot use sudo"
+            errors.append(f"{relative}/{job_id}: {message}")
+    elif exception is not None:
         allowed = exception.get("runs_on") if isinstance(exception, dict) else None
         resolved_runs_on = canonical_route_label(runs_on, repository)
         try:
@@ -1149,7 +1328,17 @@ def audit_job(  # noqa: PLR0917
                 errors.append(
                     f"{relative}/{job_id}: hosted exception requires matrix runs-on",
                 )
-        elif resolved_runs_on != allowed and resolved_runs_on not in alternatives:
+        elif (
+            resolved_runs_on != allowed
+            and resolved_runs_on not in alternatives
+            and not (
+                repository == XCSH_REPOSITORY
+                and (relative, job_id) in XCSH_RELEASE_PUBLISHERS
+                and resolved_runs_on == "xcsh-socketless"
+                and job.get("environment") == "release"
+                and "verify-macos-release" in dependency_names(job)
+            )
+        ):
             errors.append(
                 f"{relative}/{job_id}: hosted runs-on {runs_on!r} does not match {allowed!r}",
             )
@@ -1298,6 +1487,12 @@ def audit_repository(root, repository, policy_path):
     route_labels = routes.get("profiles_by_label", {})
     if is_provider and PROVIDER_CANDIDATE_LABEL in route_labels:
         staged_exceptions.add((PROVIDER_BENCHMARK_WORKFLOW, "hosted-serial"))
+    signing_workflow_present = (root / XCSH_ARM64_SIGNING_WORKFLOW).is_file()
+    if repository == XCSH_REPOSITORY and not signing_workflow_present:
+        staged_exceptions.add((XCSH_ARM64_SIGNING_WORKFLOW, "sign-intel"))
+    x64_qualification_present = (root / XCSH_X64_QUALIFY_WORKFLOW).is_file()
+    if repository == XCSH_REPOSITORY and not x64_qualification_present:
+        staged_exceptions.add((XCSH_X64_QUALIFY_WORKFLOW, "hosted"))
     unused_exceptions = declared_exceptions - actual_exceptions - staged_exceptions
     for workflow, job_id in sorted(unused_exceptions):
         errors.append(f"unused hosted exception: {workflow}/{job_id}")

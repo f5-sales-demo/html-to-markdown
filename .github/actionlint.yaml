@@ -2,6 +2,7 @@
 self-hosted-runner:
   labels:
     - administration
+    - ansible
     - api-protection
     - api-specs
     - api-specs-enriched
@@ -44,6 +45,7 @@ self-hosted-runner:
     - multi-cloud-networking
     - nginx
     - observability
+    - order-of-operations
     - origin-server
     - prompt-charity
     - starlight-llms-txt
@@ -66,6 +68,8 @@ self-hosted-runner:
     - xcsh-compute-16-vcpu-candidate
     - xcsh-compute-f32-candidate
     - xcsh-container-build
+    - xcsh-imac-release-arm64
+    - xcsh-imac-x64
     - xcsh-socketless
 
 config-variables: null
