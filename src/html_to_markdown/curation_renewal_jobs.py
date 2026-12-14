@@ -32,6 +32,7 @@ from .errors import TransportFailure
 from .media_observation_jobs import RequestExecutor
 from .reference_repair_review import validate_reference_repair
 from .source_boundary_review import parse_source_response as parse_response
+from .source_boundary_review import source_logical_request
 
 __all__ = ["TransportFailure", "review_batch", "run_renewal", "replay_renewal", "_execute", "_save"]
 
@@ -159,9 +160,15 @@ def replay_renewal(
             raise ValueError("selected existing curation replay changed")
         return selected
     attempt = directory / f"attempt-{state['attempt']:03d}"
-    editor_body = review_request(context, visual, feedback=state["feedback"])
+    editor = ResponseEvidence.model_validate_json((attempt / "editor.json").read_bytes())
+    legacy_masks = (
+        "Retirement mask scope version 2:" not in source_logical_request(editor)["instructions"]
+    )
+    editor_body = review_request(
+        context, visual, feedback=state["feedback"], legacy_masks=legacy_masks
+    )
     proposal = parse_response(
-        ResponseEvidence.model_validate_json((attempt / "editor.json").read_bytes()),
+        editor,
         Proposal,
         EDITOR_MODEL,
         request_hash(editor_body),
@@ -173,7 +180,11 @@ def replay_renewal(
     )
     candidate = compile_proposal(context, proposal.model_dump(exclude_unset=True), raw_media)
     validation_body = review_request(
-        context, visual + candidate_visuals(candidate, raw_media), candidate, state["feedback"]
+        context,
+        visual + candidate_visuals(candidate, raw_media),
+        candidate,
+        state["feedback"],
+        legacy_masks=legacy_masks,
     )
     sectioned = None
     if (attempt / "section-validation").is_dir():
@@ -243,7 +254,9 @@ def run_renewal(
         validation = None
         sectioned = None
         try:
-            editor_body = review_request(context, visual, feedback=state["feedback"])
+            editor_body = review_request(
+                context, visual, feedback=state["feedback"], legacy_masks=False
+            )
             editor = _execute(attempt / "editor.json", editor_body, client)
             evidence.append(editor)
             proposal = parse_response(editor, Proposal, EDITOR_MODEL, request_hash(editor_body))
@@ -261,6 +274,7 @@ def run_renewal(
                 visual + candidate_visuals(candidate, raw_media),
                 candidate,
                 state["feedback"],
+                legacy_masks=False,
             )
             validation, sectioned, checked = _candidate_validation(validator_body, attempt, client)
             evidence.extend(checked)

@@ -92,7 +92,7 @@ def test_single_mask_preserves_the_existing_transformation_contract():
 def test_shared_mask_conflicts_remain_rejected(kind):
     source, value, raw, digest, _, second = source_and_proposal()
     if kind == "unsupported":
-        value["topics"][1]["media"][0]["masks"] = [second]
+        value["topics"][4]["media"][0]["masks"] = [second]
     elif kind == "remove_with_mask":
         value["topics"][2]["media"][0]["disposition"] = "remove"
     elif kind == "conflicting_disposition":

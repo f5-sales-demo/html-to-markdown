@@ -5,7 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from .curation_media import prepare_mask, reference_updates, relocate_references, replay_mask
+from .curation_media import (
+    RETIREMENT_MASK_TOPICS,
+    prepare_mask,
+    reference_updates,
+    relocate_references,
+    replay_mask,
+)
 from .curation_projection import SourceProjection
 from .enrichment.analysis import sha
 
@@ -58,7 +64,7 @@ def stage_media(
         }
         if choice.masks:
             if (
-                topic.topic not in {"appstack-retired", "legacy-retired"}
+                topic.topic not in RETIREMENT_MASK_TOPICS
                 or choice.disposition != "keep"
                 or source in transforms
             ):
