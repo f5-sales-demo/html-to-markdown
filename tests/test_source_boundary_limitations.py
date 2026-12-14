@@ -79,60 +79,64 @@ def case(monkeypatch: pytest.MonkeyPatch) -> Case:
     }
     plan = {"logical_request_sha256": "a" * 64, "positions": positions}
     part = {"index": 0, "partition_sha256": "b" * 64, "positions": positions}
-    analysis = limits.BoundaryAnalysis(
-        logical_request_sha256="a" * 64,
-        partition_sha256="b" * 64,
-        complete_text_reviewed=True,
-        visuals=[
-            {
-                "position": p["position"],
-                "content_sha256": p["content_sha256"],
-                "description": "Complete synthetic source with clipped identifier.",
-                "visible_text": ["Synthetic clipped identifier."],
-                "technical_facts": ["Complete control."],
-                "privacy_context": ["Synthetic data."],
-                "complete_visual_reviewed": True,
-                "uncertain": True,
-            }
-            for p in positions
-        ],
-        technical_relationships=[],
-        unresolved=["Authored identifier is clipped."],
+    analysis = limits.BoundaryAnalysis.model_validate(
+        {
+            "logical_request_sha256": "a" * 64,
+            "partition_sha256": "b" * 64,
+            "complete_text_reviewed": True,
+            "visuals": [
+                {
+                    "position": p["position"],
+                    "content_sha256": p["content_sha256"],
+                    "description": "Complete synthetic source with clipped identifier.",
+                    "visible_text": ["Synthetic clipped identifier."],
+                    "technical_facts": ["Complete control."],
+                    "privacy_context": ["Synthetic data."],
+                    "complete_visual_reviewed": True,
+                    "uncertain": True,
+                }
+                for p in positions
+            ],
+            "technical_relationships": [],
+            "unresolved": ["Authored identifier is clipped."],
+        }
     )
-    validation = limits.SourceValidation(
-        logical_request_sha256="a" * 64,
-        partition_sha256="b" * 64,
-        analysis_sha256="c" * 64,
-        covered_positions=["0:0", "0:1"],
-        approved=True,
-        complete_text_reviewed=True,
-        complete_assigned_visuals_reviewed=True,
-        all_necessary_facts_captured=True,
-        relationships_and_privacy_context_checked=True,
-        failures=[],
-        unresolved=[],
-        assigned_phase_checks=[
-            {
-                "name": "source_evidence_complete",
-                "passed": True,
-                "reason": "All synthetic source evidence checked.",
-            }
-        ],
-        known_source_limitations=[
-            {
-                "category": "source_edge_clipping",
-                "unresolved_indices": [0],
-                "regions": [
-                    {"position": p["position"], "rectangle": [0, 0, 3, 3]} for p in positions
-                ],
-                "reason": "Independent located source limitation.",
-            }
-        ],
-        all_uncertainty_accounted_for=True,
-        no_unexamined_content=True,
-        all_required_technical_relationships_verified=True,
-        no_unverified_candidate_changes=True,
-        publication_approved=False,
+    validation = limits.SourceValidation.model_validate(
+        {
+            "logical_request_sha256": "a" * 64,
+            "partition_sha256": "b" * 64,
+            "analysis_sha256": "c" * 64,
+            "covered_positions": ["0:0", "0:1"],
+            "approved": True,
+            "complete_text_reviewed": True,
+            "complete_assigned_visuals_reviewed": True,
+            "all_necessary_facts_captured": True,
+            "relationships_and_privacy_context_checked": True,
+            "failures": [],
+            "unresolved": [],
+            "assigned_phase_checks": [
+                {
+                    "name": "source_evidence_complete",
+                    "passed": True,
+                    "reason": "All synthetic source evidence checked.",
+                }
+            ],
+            "known_source_limitations": [
+                {
+                    "category": "source_edge_clipping",
+                    "unresolved_indices": [0],
+                    "regions": [
+                        {"position": p["position"], "rectangle": [0, 0, 3, 3]} for p in positions
+                    ],
+                    "reason": "Independent located source limitation.",
+                }
+            ],
+            "all_uncertainty_accounted_for": True,
+            "no_unexamined_content": True,
+            "all_required_technical_relationships_verified": True,
+            "no_unverified_candidate_changes": True,
+            "publication_approved": False,
+        }
     )
     result = Case(body, plan, part, analysis, validation)
     bind(result)
@@ -379,6 +383,8 @@ def test_complete_producer_and_offline_replay(
             return result
 
     original = body()
+    plan = requests.boundary_plan(original)
+    assert plan is not None
     client = ProtocolClient()
     journal = tmp_path / "journal"
     result = limits.core.execute_source_request(original, client, journal)
@@ -390,13 +396,11 @@ def test_complete_producer_and_offline_replay(
         summaries = []
         for part, scope in zip(
             result.source_boundary["parts"],
-            requests.boundary_plan(original)["partitions"],
+            plan["partitions"],
             strict=True,
         ):
             analysis = limits.ResponseEvidence.model_validate(part["analysis"])
-            assert analysis.request == requests.partition_request(
-                original, requests.boundary_plan(original), scope
-            )
+            assert analysis.request == requests.partition_request(original, plan, scope)
             summaries.append(
                 {
                     "analysis": json.loads(analysis.response["output"][0]["content"][0]["text"]),
@@ -409,11 +413,10 @@ def test_complete_producer_and_offline_replay(
                     "validation_response_sha256": part["validation"]["response_sha256"],
                 }
             )
-        assert result.request == requests.final_request(
-            original, requests.boundary_plan(original), summaries
-        )
+        assert result.request == requests.final_request(original, plan, summaries)
     else:
         damaged = result.model_copy(deep=True)
+        assert damaged.source_boundary is not None
         damaged.source_boundary["contract_sha256"] = "0" * 64
         with pytest.raises(ValueError, match="contract changed"):
             limits.core.validate_boundary_evidence(damaged)

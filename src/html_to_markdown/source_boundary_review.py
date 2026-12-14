@@ -580,10 +580,11 @@ def _execute_native_source_request(
             atomic_write(path, raw)
     from .source_boundary_limitations import (  # pylint: disable=import-outside-toplevel
         Proof,
-        analysis_body,
         contract,
         review_part,
     )
+
+    # pylint: disable-next=import-outside-toplevel
     from .source_boundary_limitations import (
         final_body as limited_final,  # pylint: disable=import-outside-toplevel
     )
@@ -595,7 +596,7 @@ def _execute_native_source_request(
         parts.append(evidence)
         summaries.append(summary)
     limited = any(
-        part.mode != "legacy" or part.analysis.request == analysis_body(body, plan, scope, True)
+        part.mode != "legacy" or part.analysis.request != partition_request(body, plan, scope)
         for part, scope in zip(parts, plan["partitions"], strict=True)
     )
     final_body = (

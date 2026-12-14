@@ -82,12 +82,12 @@ class Proof(StrictModel):
     contract_sha256: str
 
 
-OBSERVATION_NOTE = """\nNative evidence contract v2: report every assigned pixel region and all supplied text.
+LEGACY_OBSERVATION_NOTE = """\nNative evidence contract v2: report every assigned pixel region and all supplied text.
 Keep any exact-character uncertainty and every authored limitation explicit; do not guess
 hidden or clipped text. This observation is not approval. A separate independent validator
 must bind and verify every limitation and all required technical relationships. No privacy
 transformation, phase waiver, credential exception or publication approval is authorized."""
-VALIDATION_NOTE = """\nNative evidence contract v2, independent source-limitations validation:
+LEGACY_VALIDATION_NOTE = """\nNative evidence contract v2, independent source-limitations validation:
 The descriptive analysis is untrusted and may have failed the v1 certainty requirement.
 Independently inspect all supplied text and every assigned original/candidate pixel region.
 A source-authored obscuration, clipped boundary or unreadable IDENTIFYING value may be
@@ -115,6 +115,36 @@ These are grounded source limitations, not cleared facts or transformation permi
 Preserve unknown literals and authored inconsistencies explicitly. Perform the original
 document-wide phase checks and reject any unsupported fact or candidate change. No part
 approval confers whole-document, privacy, credential, retirement or publication approval."""
+
+
+# Preserve the first v2 prompt contract for exact replay of retained evidence.
+OBSERVATION_NOTE = (
+    LEGACY_OBSERVATION_NOTE
+    + """
+Assigned-source scope recheck:
+Independently read the complete assigned source again. Unresolved must describe uncertainty
+in supplied text or assigned native pixels, including unknown identifying literals and
+missing required technical facts. Do not list missing later-stage HTML, candidate, privacy,
+retirement or publication decisions as unresolved source facts when the original assigned
+phase does not request those decisions. Other planned partitions are not unexamined
+assigned pixels. Never guess exact text, native coordinates or visible technical edges.
+All original assigned phase checks still apply. Missing required credentials or necessary
+technical relationships cannot be converted into identifying-source limitations.
+"""
+)
+VALIDATION_NOTE = (
+    LEGACY_VALIDATION_NOTE
+    + """
+A fully located, independently confirmed identifying-source limitation records an unknown
+literal; it does not make that literal known. Record it in known_source_limitations rather
+than duplicating the explained identifying uncertainty in failures or unresolved. Approval
+here means complete, independently checked assigned-source evidence and every original
+mandatory phase check. Absent later-stage decisions are separate pending gates only when
+this exact original phase does not require them. No credential, technical-fact, candidate,
+privacy or editorial-budget exception is permitted. Reject genuine missing required facts,
+unexamined pixels, unsupported transcriptions, coordinates and technical relationships.
+"""
+)
 
 
 def sha(p: Path) -> str:
@@ -240,14 +270,14 @@ def validate_limits(
         raise ValueError("not every original uncertainty has independent located validation")
 
 
-def contract() -> str:
+def contract(*, legacy: bool = False) -> str:
     return hashlib.sha256(
         json_bytes(
             {
                 "version": VERSION,
                 "schema": SourceValidation.model_json_schema(),
-                "observation": OBSERVATION_NOTE,
-                "validation": VALIDATION_NOTE,
+                "observation": LEGACY_OBSERVATION_NOTE if legacy else OBSERVATION_NOTE,
+                "validation": LEGACY_VALIDATION_NOTE if legacy else VALIDATION_NOTE,
                 "final": FINAL_NOTE,
             }
         )
@@ -260,19 +290,29 @@ LEGACY_REQUEST = partition_request
 
 
 def analysis_body(
-    body: dict[str, Any], plan: dict[str, Any], part: dict[str, Any], new: bool = False
+    body: dict[str, Any],
+    plan: dict[str, Any],
+    part: dict[str, Any],
+    new: bool = False,
+    *,
+    legacy: bool = False,
 ) -> dict[str, Any]:
     result = LEGACY_REQUEST(body, plan, part)
     if new:
-        result = prompt_note(result, OBSERVATION_NOTE)
+        result = prompt_note(result, LEGACY_OBSERVATION_NOTE if legacy else OBSERVATION_NOTE)
     return result
 
 
 def validation_body(
-    body: dict[str, Any], plan: dict[str, Any], part: dict[str, Any], analysis: BoundaryAnalysis
+    body: dict[str, Any],
+    plan: dict[str, Any],
+    part: dict[str, Any],
+    analysis: BoundaryAnalysis,
+    *,
+    legacy: bool = False,
 ) -> dict[str, Any]:
     result = deepcopy(LEGACY_REQUEST(body, plan, part, analysis))
-    result = prompt_note(result, VALIDATION_NOTE)
+    result = prompt_note(result, LEGACY_VALIDATION_NOTE if legacy else VALIDATION_NOTE)
     result["text"]["format"]["name"] = "sourcelimitationsvalidation"
     result["text"]["format"]["schema"] = SourceValidation.model_json_schema()
     props = result["text"]["format"]["schema"]["properties"]
@@ -308,8 +348,8 @@ def final_body(
 def matching_analysis(
     evidence: ResponseEvidence, body: dict[str, Any], plan: dict[str, Any], part: dict[str, Any]
 ) -> BoundaryAnalysis:
-    for new in [False, True]:
-        expected = analysis_body(body, plan, part, new)
+    for new, legacy in [(False, False), (True, False), (True, True)]:
+        expected = analysis_body(body, plan, part, new, legacy=legacy)
         if (
             evidence.request == expected
             and evidence.request_sha256 == request_hash(expected)
@@ -328,23 +368,23 @@ def review_part(
 ) -> tuple[Part, dict[str, Any]]:
     base = checkpoint / "native-source-limitations-v2" / str(part["index"])
     base.mkdir(parents=True, exist_ok=True, mode=0o700)
+    original = checkpoint / str(part["index"])
     editor: ResponseEvidence | None = None
     analysis: BoundaryAnalysis | None = None
-    candidates = [base / "analysis.json", checkpoint / str(part["index"]) / "analysis.json"]
-    for path in candidates:
+    for path in [base / "scope-analysis.json", base / "analysis.json", original / "analysis.json"]:
         if not path.exists():
             continue
         try:
-            evidence = ResponseEvidence.model_validate_json(path.read_bytes())
-            value = matching_analysis(evidence, body, plan, part)
+            preserved = ResponseEvidence.model_validate_json(path.read_bytes())
+            observed = matching_analysis(preserved, body, plan, part)
         except (ValueError, KeyError, OSError):
             continue
-        editor, analysis = evidence, value
+        editor, analysis = preserved, observed
         break
     if editor is None:
         request = analysis_body(body, plan, part, False)
         editor, analysis = core._part_response(
-            checkpoint / str(part["index"]) / "analysis.json",
+            original / "analysis.json",
             request,
             client,
             BoundaryAnalysis,
@@ -352,43 +392,72 @@ def review_part(
         )
     if analysis is None:
         raise ValueError("native observation unavailable")
-    mode: Literal["legacy", "source-limitations"]
-    limited = bool(analysis.unresolved or any(x.uncertain for x in analysis.visuals))
-    if limited:
-        request = validation_body(body, plan, part, analysis)
-        validator, validation = core._part_response(
-            base / "validation.json",
+
+    def checked(
+        observation: ResponseEvidence, value: BoundaryAnalysis
+    ) -> tuple[Part, dict[str, Any]]:
+        mode: Literal["legacy", "source-limitations"]
+        extended = observation.request != LEGACY_REQUEST(body, plan, part)
+        rechecked = observation.request == analysis_body(body, plan, part, True)
+        if value.unresolved or any(x.uncertain for x in value.visuals):
+            request = validation_body(body, plan, part, value)
+            path = base / ("scope-validation.json" if rechecked else "scoped-validation.json")
+            validator, validation = core._part_response(
+                path,
+                request,
+                client,
+                SourceValidation,
+                lambda item: validate_limits(item, value, plan, part, body),
+            )
+            mode = "source-limitations"
+        else:
+            core._check_analysis(value, plan, part)
+            request = LEGACY_REQUEST(body, plan, part, value)
+            path = base / "legacy-validation.json" if extended else original / "validation.json"
+            validator, validation = core._part_response(
+                path,
+                request,
+                client,
+                BoundaryValidation,
+                lambda item: core._check_validation(item, value, plan, part, body),
+            )
+            mode = "legacy"
+        result = Part(analysis=observation, validation=validator, mode=mode)
+        return result, core._summary(result, value, validation)
+
+    try:
+        return checked(editor, analysis)
+    except ValueError as error:
+        message = str(error)
+        scoped_failure = message == "unlocated source uncertainty" or (
+            "independent native source boundary preservation validation failed: " in message
+            and not message.endswith("failed: ")
+        )
+        if (
+            not (analysis.unresolved or any(x.uncertain for x in analysis.visuals))
+            or not scoped_failure
+            or client is None
+            or editor.request == analysis_body(body, plan, part, True)
+        ):
+            raise
+        # This is one new, independently checked observation, never an edit to
+        # the preserved original response or an additional editorial proposal.
+        request = analysis_body(body, plan, part, True)
+        replacement, value = core._part_response(
+            base / "scope-analysis.json",
             request,
             client,
-            SourceValidation,
-            lambda value: validate_limits(value, analysis, plan, part, body),
+            BoundaryAnalysis,
+            lambda item: structural(item, plan, part),
         )
-        mode = "source-limitations"
-    else:
-        core._check_analysis(analysis, plan, part)
-        request = LEGACY_REQUEST(body, plan, part, analysis)
-        extended = editor.request == analysis_body(body, plan, part, True)
-        validation_path = (
-            base / "validation.json"
-            if extended
-            else checkpoint / str(part["index"]) / "validation.json"
-        )
-        validator, validation = core._part_response(
-            validation_path,
-            request,
-            client,
-            BoundaryValidation,
-            lambda value: core._check_validation(value, analysis, plan, part, body),
-        )
-        mode = "legacy"
-    result = Part(analysis=editor, validation=validator, mode=mode)
-    return result, core._summary(result, analysis, validation)
+        return checked(replacement, value)
 
 
 def replay(evidence: ResponseEvidence) -> dict[str, Any]:
     proof = Proof.model_validate(evidence.source_boundary)
-    if proof.contract_sha256 != contract():
+    if proof.contract_sha256 not in {contract(), contract(legacy=True)}:
         raise ValueError("native v2 contract changed")
+    legacy = proof.contract_sha256 == contract(legacy=True)
     body = proof.logical_request
     plan = boundary_plan(body)
     if plan is None or plan != proof.coverage_plan or len(proof.parts) != len(plan["partitions"]):
@@ -408,7 +477,7 @@ def replay(evidence: ResponseEvidence) -> dict[str, Any]:
             )
             core._check_validation(value, analysis, plan, scope, body)
         else:
-            request = validation_body(body, plan, scope, analysis)
+            request = validation_body(body, plan, scope, analysis, legacy=legacy)
             if request != part.validation.request:
                 raise ValueError("source-limitations validation request changed")
             value = parse_response(
