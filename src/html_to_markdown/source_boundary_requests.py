@@ -342,14 +342,18 @@ A description of the pixels alone cannot qualify a curation transformation."""
 
 
 def final_request(
-    body: dict[str, Any], plan: dict[str, Any], parts: list[dict[str, Any]]
+    body: dict[str, Any],
+    plan: dict[str, Any],
+    parts: list[dict[str, Any]],
+    *,
+    version: str = VERSION,
 ) -> dict[str, Any]:
     result = text_request(body)
     payload = _payload(result)
     if MARKER in payload:
         raise ValueError("source boundary marker cannot be supplied by original document context")
     payload[MARKER] = {
-        "version": VERSION,
+        "version": version,
         "logical_request_sha256": request_hash(body),
         "coverage_plan": plan,
         "independently_reviewed_parts": parts,
