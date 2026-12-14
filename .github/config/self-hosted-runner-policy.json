@@ -468,6 +468,18 @@
       }
     },
     "f5-sales-demo/xcsh": {
+      ".github/workflows/macos-x64-qualification.yml": {
+        "hosted": {
+          "runs_on": "macos-26-intel",
+          "reason": "same-source hosted Intel baseline for the isolated Rosetta runner"
+        }
+      },
+      ".github/workflows/macos-release-signing.yml": {
+        "sign-intel": {
+          "runs_on": "macos-26-intel",
+          "reason": "Intel release signing requires hosted Intel macOS"
+        }
+      },
       ".github/workflows/zig-cache-prime.yml": {
         "prime": {
           "runs_on": "matrix",
@@ -504,12 +516,12 @@
         "create-release": {
           "runs_on": "macos-15",
           "runs_on_alternatives": ["macos-26", "xcode-27", "macos-26-intel"],
-          "reason": "immutable release assembly verifies signed Apple assets on native macOS"
+          "reason": "legacy macOS release publisher during the isolated verification rollout"
         },
         "update-homebrew": {
           "runs_on": "macos-15",
           "runs_on_alternatives": ["macos-26", "xcode-27", "macos-26-intel"],
-          "reason": "Homebrew cask publication verifies signed Apple release assets on macOS"
+          "reason": "legacy macOS Homebrew publisher during the socketless rollout"
         },
         "verify-macos-pkg": {
           "runs_on": "matrix",
@@ -603,7 +615,7 @@
       ".github/workflows/release-github-backfill.yml": {
         "backfill": {
           "runs_on": "macos-latest",
-          "reason": "immutable GitHub release recovery verifies signed Apple assets on native macOS"
+          "reason": "legacy macOS backfill publisher during the isolated verification rollout"
         }
       },
       ".github/workflows/spoofed-version-drift.yml": {
