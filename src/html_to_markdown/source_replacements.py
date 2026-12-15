@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 from .enrichment.analysis import sha
+from .source_inline_media_values import execution_proposal
 from .source_review import CREDENTIALS, PrivacyDecision, text_fields
 
 
@@ -133,6 +134,9 @@ def guarded_native_placements(
 def replacement_provenance(
     context: dict[str, Any], candidate: dict[str, Any], proposal: PrivacyDecision
 ) -> dict[str, list[dict[str, Any]]]:
+    proposal, inline_values = execution_proposal(context, proposal)
+    if inline_values is not None and candidate.get("inline_media_values") != inline_values:
+        raise ValueError("inline media declaration provenance changed")
     if (
         proposal.identity != context["identity"]
         or proposal.binding_sha256 != context["binding_sha256"]

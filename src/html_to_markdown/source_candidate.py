@@ -17,6 +17,7 @@ from .enrichment.media import all_frame_inputs
 from .media_encoding import current_review_encoding, verify_native_frame
 from .models import PageMetadata
 from .render import serialize_document, split_document
+from .source_inline_media_values import execution_proposal
 from .source_media_references import media_destination_map, rewrite_media_references
 from .source_ocr_edits import compile_text
 from .source_review import (
@@ -132,6 +133,7 @@ def render_source_proposal(
 ) -> tuple[dict[str, Any], list[dict[str, Any]], PrivacyDecision, dict[str, bytes]]:
     if proposal.unresolved:
         raise ValueError("privacy proposal is unresolved: " + "; ".join(proposal.unresolved))
+    proposal, inline_values = execution_proposal(context, proposal)
     addressed = {choice.finding_id for choice in proposal.findings}
     if len(addressed) != len(proposal.findings) or addressed != {
         finding["id"] for finding in context["findings"]
@@ -251,6 +253,7 @@ def render_source_proposal(
         "finding_decisions": [choice.model_dump() for choice in projected],
         "file_hashes": {path: sha(data) for path, data in sorted(files.items())},
         **({"ocr_edit_guards": ocr_guards} if ocr_guards is not None else {}),
+        **({"inline_media_values": inline_values} if inline_values is not None else {}),
     }
     payload["output_sha256"] = sha(json_bytes(payload["file_hashes"]))
     return payload, visual, proposal.model_copy(update={"findings": projected}), files
