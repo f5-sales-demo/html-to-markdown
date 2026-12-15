@@ -402,7 +402,9 @@ def _part_response(
         evidence = ResponseEvidence.model_validate(client.execute(body))
     else:
         _check_input_size(projected, path.parent)
-        evidence = _execute_shared_source(body, projected, client, path.parent / "validation-input")
+        evidence = _execute_shared_source(
+            body, projected, client, path.parent / "validation-input" / request_hash(body)
+        )
     atomic_write(path, json_bytes(evidence.model_dump(mode="json")))
     if evidence.error:
         raise BoundaryTransportFailure(evidence)
