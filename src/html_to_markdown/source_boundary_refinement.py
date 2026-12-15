@@ -99,7 +99,9 @@ def analysis_body(
     if part.prior_analysis is None or part.prior_validation is None:
         raise ValueError("native refinement lacks its complete prior evidence")
     note = feedback(body, plan, scope, part.prior_analysis, part.prior_validation)
-    return limits.prompt_note(limits.analysis_body(body, plan, scope, True), note)
+    request = limits.prompt_note(limits.analysis_body(body, plan, scope, True), note)
+    request["metadata"] = {**request.get("metadata", {}), "native_validator_feedback": "1"}
+    return request
 
 
 def validation_body(

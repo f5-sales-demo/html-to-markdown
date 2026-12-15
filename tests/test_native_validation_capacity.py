@@ -85,6 +85,28 @@ def test_ordinary_and_other_phase_leaves_keep_their_exact_original(tmp_path):
     unrelated = original()
     unrelated["text"]["format"]["name"] = "privacydecision"
     assert capacity.project_validation(unrelated) is None
+    unrelated["text"]["format"]["name"] = "boundaryanalysis"
+    assert capacity.project_validation(unrelated) is None
+
+
+def test_bound_refined_observation_leaf_preserves_full_text_and_pixels(tmp_path):
+    body = original()
+    body["text"]["format"]["name"] = "boundaryanalysis"
+    body["metadata"] = {"native_validator_feedback": "1"}
+    before = deepcopy(body)
+    client = Client()
+    result, value = _part_response(tmp_path / "observation.json", body, client, Decision, checked)
+    assert value.complete and body == before and len(client.calls) == 1
+    assert native_characters(body) > capacity.LIMIT > native_characters(result.request)
+    assert capacity.logical_leaf_request(result) == body
+    assert result.request["input"][0]["content"][1:] == body["input"][0]["content"][1:]
+    assert restore(json.loads(result.request["input"][0]["content"][0]["text"])) == json.loads(
+        body["input"][0]["content"][0]["text"]
+    )
+    changed = result.model_copy(deep=True)
+    changed.source_boundary["logical_request"]["metadata"].clear()
+    with pytest.raises(ValueError):
+        capacity.logical_leaf_request(changed)
 
 
 @pytest.mark.parametrize(

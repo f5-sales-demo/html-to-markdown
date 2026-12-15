@@ -14,7 +14,12 @@ from .source_text_requests import LIMIT, SHARED_VERSION, project_shared_request
 
 def project_validation(body: dict[str, Any]) -> dict[str, Any] | None:
     """Keep ordinary leaves exact; use only the existing complete shared registry."""
-    if body["text"]["format"]["name"] != "sourcelimitationsvalidation":
+    name = body["text"]["format"]["name"]
+    refined_observation = (
+        name == "boundaryanalysis"
+        and body.get("metadata", {}).get("native_validator_feedback") == "1"
+    )
+    if name != "sourcelimitationsvalidation" and not refined_observation:
         return None
     shared = project_shared_request(body)
     if shared is None or native_characters(shared, allow_image_boundaries=True) > LIMIT:
