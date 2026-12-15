@@ -211,7 +211,7 @@ def plan_masks(topics: list[dict[str, Any]], originals: list[Any]) -> dict[Path,
                 if specification is None or metadata["url"] not in review.get("documents", []):
                     continue
                 if (
-                    topic["id"] not in {"appstack-retired", "legacy-retired"}
+                    topic["id"] not in RETIREMENT_MASK_TOPICS
                     or review["disposition"] != "keep"
                     or any(
                         not re.fullmatch(r"[0-9a-f]{64}", str(review.get(field, "")))

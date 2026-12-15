@@ -1041,6 +1041,7 @@ def curate_topics(
             else:
                 try:
                     retained = remove_blocks(retained, decision.get("block_removals", []))
+                    retained = relocate_references(retained, decision.get("media_references", []))
                     if digest(retained.encode()) != decision["output_sha256"]:
                         raise ValueError("reviewed output digest mismatch")
                 except ValueError as error:
