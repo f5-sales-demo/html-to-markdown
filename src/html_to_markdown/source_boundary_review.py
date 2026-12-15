@@ -121,7 +121,27 @@ def has_retryable_boundary(saved: dict[str, Any]) -> bool:
     return False
 
 
+# Each version keeps its sealed logical input; complete replay remains mandatory separately.
+# pylint: disable-next=too-many-return-statements
 def source_logical_request(evidence: ResponseEvidence) -> dict[str, Any]:
+    if (
+        evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/4"
+    ):
+        from .source_boundary_followup import (  # pylint: disable=import-outside-toplevel
+            Proof as FollowupLogicalProof,  # pylint: disable=import-outside-toplevel
+        )
+
+        return FollowupLogicalProof.model_validate(evidence.source_boundary).logical_request
+    if (
+        evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/3"
+    ):
+        from .source_boundary_refinement import (  # pylint: disable=import-outside-toplevel
+            Proof as RefinementLogicalProof,  # pylint: disable=import-outside-toplevel
+        )
+
+        return RefinementLogicalProof.model_validate(evidence.source_boundary).logical_request
     if (
         evidence.source_boundary
         and evidence.source_boundary.get("version") == "source-native-boundaries/2"
@@ -236,8 +256,17 @@ def _summary(
     }
 
 
+# Each sealed proof format retains its explicit historical replay path.
+# pylint: disable-next=too-many-return-statements
 def validate_boundary_evidence(evidence: ResponseEvidence) -> dict[str, Any]:
     """Reconstruct every leaf request and final actual request; no response is rebound."""
+    if (
+        evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/4"
+    ):
+        from .source_boundary_followup import replay  # pylint: disable=import-outside-toplevel
+
+        return replay(evidence)
     if (
         evidence.source_boundary
         and evidence.source_boundary.get("version") == "source-native-boundaries/3"
@@ -552,7 +581,8 @@ def _execute_shared_source(
 
 
 # All native proof versions share the same complete-source execution envelope.
-# pylint: disable-next=too-many-locals
+# Explicit dispatch preserves the separate historical execution contracts.
+# pylint: disable-next=too-many-locals,too-many-return-statements
 def _execute_native_source_request(
     body: dict[str, Any], client: Any, checkpoint: Path
 ) -> ResponseEvidence:
@@ -593,6 +623,18 @@ def _execute_native_source_request(
             raise ValueError("preserved complete source boundary request changed")
         if not path.exists():
             atomic_write(path, raw)
+    from .source_boundary_followup import (  # pylint: disable=import-outside-toplevel
+        Part as FollowupPart,
+    )
+    from .source_boundary_followup import (  # pylint: disable=import-outside-toplevel
+        Proof as FollowupProof,
+    )
+    from .source_boundary_followup import (  # pylint: disable=import-outside-toplevel
+        contract as followup_contract,
+    )
+    from .source_boundary_followup import (  # pylint: disable=import-outside-toplevel
+        review_part,
+    )
     from .source_boundary_limitations import (  # pylint: disable=import-outside-toplevel
         Proof,
         contract,
@@ -611,9 +653,6 @@ def _execute_native_source_request(
     from .source_boundary_refinement import (  # pylint: disable=import-outside-toplevel
         contract as refined_contract,  # pylint: disable=import-outside-toplevel
     )
-    from .source_boundary_refinement import (  # pylint: disable=import-outside-toplevel
-        review_part,  # pylint: disable=import-outside-toplevel
-    )
 
     parts = []
     summaries = []
@@ -630,6 +669,24 @@ def _execute_native_source_request(
     )
     _check_input_size(final_body, checkpoint)
     final = ResponseEvidence.model_validate(client.execute(final_body))
+    if any(isinstance(part, FollowupPart) for part in parts):
+        followed_proof = FollowupProof(
+            version="source-native-boundaries/4",
+            logical_request=body,
+            coverage_plan=plan,
+            parts=[
+                FollowupPart.model_validate(part.model_dump())
+                if isinstance(part, FollowupPart)
+                else RefinedPart.model_validate(part.model_dump())
+                for part in parts
+            ],
+            contract_sha256=followup_contract(),
+        )
+        result = final.model_copy(
+            update={"source_boundary": followed_proof.model_dump(mode="json")}
+        )
+        atomic_write(checkpoint / "final-response.json", json_bytes(result.model_dump(mode="json")))
+        return result
     refined = any(isinstance(part, RefinedPart) for part in parts)
     if refined:
         refined_proof = RefinedProof(

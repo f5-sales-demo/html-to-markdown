@@ -105,6 +105,7 @@ def test_feedback_refines_complete_parts_and_exact_final_replay(
     assert result.source_boundary["version"] == refinement.VERSION
     assert len(result.source_boundary["parts"]) == len(plan["partitions"])
     assert core.validate_boundary_evidence(result) == original
+    assert core.source_logical_request(result) == original
     assert all(p.read_bytes() == raw for p, raw in originals.items())
     for part in result.source_boundary["parts"]:
         if projected_observation:
