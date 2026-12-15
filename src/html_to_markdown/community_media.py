@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .errors import InvalidMediaTransformError, PublicationBlockedError
 from .media_encoding import png_bytes
+from .png_metadata import preserve_png_metadata
 
 
 def gif_subblocks_end(content: bytes, offset: int) -> int:
@@ -431,7 +432,7 @@ def reviewed_media(content: bytes, url: str, review: dict[str, Any]) -> tuple[by
             image = Image.new(mode, converted.size)
             image.paste(converted)
         apply_labels_and_rectangles(image, transform)
-        result = privacy_png(image, transform)
+        result = preserve_png_metadata(decoded, privacy_png(image, transform), transform)
     except (OSError, ValueError, TypeError, KeyError) as error:
         raise PublicationBlockedError("community image redaction is invalid") from error
     if hashlib.sha256(result).hexdigest() != transform.get("output_sha256"):
