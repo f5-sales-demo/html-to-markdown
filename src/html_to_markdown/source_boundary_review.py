@@ -10,10 +10,6 @@ from typing import Any
 from jsonschema import Draft202012Validator
 from pydantic import BaseModel, ConfigDict
 
-from .candidate_reference_projection import LEGACY_VERSION as LEGACY_CANDIDATE_VERSION
-from .candidate_reference_projection import MARKER as CANDIDATE_MARKER
-from .candidate_reference_projection import VERSION as CANDIDATE_VERSION
-from .candidate_reference_projection import project_candidate_references
 from .curation import json_bytes
 from .curation_input_capacity import native_characters
 from .curation_input_pool import restore
@@ -142,8 +138,6 @@ def source_logical_request(evidence: ResponseEvidence) -> dict[str, Any]:
             PROVENANCE_VERSION,
             ADDRESS_VERSION,
             SHARED_VERSION,
-            CANDIDATE_VERSION,
-            LEGACY_CANDIDATE_VERSION,
         }:
             return InputProjectionProof.model_validate(evidence.source_boundary).logical_request
         proof = BoundaryProof.model_validate(evidence.source_boundary)
@@ -259,16 +253,10 @@ def validate_boundary_evidence(evidence: ResponseEvidence) -> dict[str, Any]:
         PROVENANCE_VERSION,
         ADDRESS_VERSION,
         SHARED_VERSION,
-        CANDIDATE_VERSION,
-        LEGACY_CANDIDATE_VERSION,
     }:
         projected = InputProjectionProof.model_validate(evidence.source_boundary)
         project = (
-            partial(
-                project_candidate_references, legacy=projected.version == LEGACY_CANDIDATE_VERSION
-            )
-            if projected.version in {CANDIDATE_VERSION, LEGACY_CANDIDATE_VERSION}
-            else project_provenance_request
+            project_provenance_request
             if projected.version == PROVENANCE_VERSION
             else project_address_request
             if projected.version == ADDRESS_VERSION
@@ -327,8 +315,6 @@ def parse_source_response(
         expected = replay_request(expected_request_hash, source_logical_request(evidence))
         expected_request_hash = request_hash(expected)
     if evidence.source_boundary is None:
-        if CANDIDATE_MARKER in evidence.request.get("metadata", {}):
-            raise ValueError("candidate response is missing its complete boundary evidence")
         for message in evidence.request.get("input", []):
             for content in message.get("content", []):
                 if content.get("type") != "input_text":
@@ -483,11 +469,8 @@ def execute_source_request(body: dict[str, Any], client: Any, checkpoint: Path) 
         TEXT_MARKER in supplied or supplied.get("version") == "complete-source-input/1"
     ):
         raise ValueError("complete source representation cannot originate in document context")
-    projected = project_candidate_references(body)
-    projection_version = CANDIDATE_VERSION
-    if projected is None:
-        projected = project_address_request(body)
-        projection_version = ADDRESS_VERSION
+    projected = project_address_request(body)
+    projection_version = ADDRESS_VERSION
     if projected is None:
         projected = project_provenance_request(body)
         projection_version = PROVENANCE_VERSION
@@ -509,7 +492,7 @@ def execute_source_request(body: dict[str, Any], client: Any, checkpoint: Path) 
             atomic_write(path, raw)
     actual = (
         execute_source_request(projected, client, directory / "native")
-        if projection_version in {CANDIDATE_VERSION, PROVENANCE_VERSION, INPUT_VERSION}
+        if projection_version in {PROVENANCE_VERSION, INPUT_VERSION}
         else _execute_native_source_request(projected, client, directory / "native")
     )
     proof = InputProjectionProof(

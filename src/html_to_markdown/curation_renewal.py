@@ -14,10 +14,10 @@ from .curation import (
     load_curation_policy,
     reference_spans,
     remove_blocks,
-    unlink_references,
 )
+from .curation_fact_projection import projected_fact as project_fact
 from .curation_projection import SourceProjection
-from .curation_renewal_media import projected_media_fact, reviewed_output_media, stage_media
+from .curation_renewal_media import reviewed_output_media, stage_media
 from .curation_spans import prose_guard
 from .enrichment.analysis import sha
 from .enrichment.contracts import StrictModel
@@ -289,25 +289,8 @@ def _stage_references(
 def projected_fact(
     context: dict[str, Any], candidate: dict[str, Any], source: dict[str, Any]
 ) -> str:
-    """Only compiled, exact retired-link edits may alter a retained source fact's bytes."""
-    lines = context["body"].splitlines(keepends=True)
-    start = sum(len(line) for line in lines[: source["start"]])
-    end = sum(len(line) for line in lines[: source["end"]])
-    selected = [
-        {**item, "start": item["start"] - start, "end": item["end"] - start}
-        for item in candidate.get("reference_edits", [])
-        if start <= item["start"] and item["end"] <= end
-    ]
-    text = source["text"]
-    for removal in sorted(
-        candidate.get("prose_removals", []), key=lambda item: item["start"], reverse=True
-    ):
-        if start <= removal["start"] and removal["end"] <= end:
-            left, right = removal["start"] - start, removal["end"] - start
-            if sha(text[left:right]) != removal["sha256"]:
-                raise ValueError("partial prose fact projection digest changed")
-            text = text[:left] + text[right:]
-    return projected_media_fact(unlink_references(text, selected), candidate)
+    """Project declared source edits without reparsing a fragment out of context."""
+    return project_fact(context, candidate, source)
 
 
 def _stage_rules(
