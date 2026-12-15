@@ -7,9 +7,18 @@ import pytest
 import test_curation_renewal as fixtures
 from jsonschema import Draft202012Validator
 from test_curation_section_validation import Client, inputs
+from test_source_provenance_projection import logical_request
 
 from html_to_markdown import candidate_reference_projection as refs
 from html_to_markdown.curation_input_capacity import request_payload
+from html_to_markdown.curation_input_pool import pack
+from html_to_markdown.curation_renewal_review import RenewalValidation
+from html_to_markdown.enrichment.gates import request_hash
+from html_to_markdown.source_boundary_review import (
+    execute_source_request,
+    parse_source_response,
+    source_logical_request,
+)
 
 
 def test_complete_candidate_reference_constraints_preserve_source_and_media():
@@ -46,7 +55,6 @@ def test_foreign_or_malformed_candidate_inventory_rejects():
     _, body = inputs()
     payload = request_payload(body)
     payload["candidate_blocks"][0]["address"] = "0:42"
-    import json
 
     body["input"][0]["content"][0]["text"] = json.dumps(payload)
     with pytest.raises(ValueError):
@@ -85,7 +93,6 @@ def test_every_candidate_inventory_entry_is_independently_reconstructed(mutation
 
 
 def test_lossless_packed_input_and_native_media_are_byte_exact():
-    from html_to_markdown.curation_input_pool import pack
 
     _, body = inputs()
     payload = request_payload(body)
@@ -109,13 +116,6 @@ def test_known_marker_cannot_hide_altered_constraints():
 
 
 def test_actual_response_has_a_separate_complete_logical_proof(tmp_path):
-    from html_to_markdown.curation_renewal_review import RenewalValidation
-    from html_to_markdown.enrichment.gates import request_hash
-    from html_to_markdown.source_boundary_review import (
-        execute_source_request,
-        parse_source_response,
-        source_logical_request,
-    )
 
     _, body = inputs()
     original = deepcopy(body)
@@ -160,13 +160,6 @@ def test_validation_schema_without_candidate_rejects():
 
 
 def test_candidate_projection_and_lossless_source_proof_compose(tmp_path):
-    from test_source_provenance_projection import logical_request
-
-    from html_to_markdown.curation_renewal_review import RenewalValidation
-    from html_to_markdown.source_boundary_review import (
-        execute_source_request,
-        parse_source_response,
-    )
 
     _, body = inputs()
     payload = request_payload(body)
