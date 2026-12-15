@@ -240,6 +240,13 @@ def validate_boundary_evidence(evidence: ResponseEvidence) -> dict[str, Any]:
     """Reconstruct every leaf request and final actual request; no response is rebound."""
     if (
         evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/3"
+    ):
+        from .source_boundary_refinement import replay  # pylint: disable=import-outside-toplevel
+
+        return replay(evidence)
+    if (
+        evidence.source_boundary
         and evidence.source_boundary.get("version") == "source-native-boundaries/2"
     ):
         from .source_boundary_limitations import replay  # pylint: disable=import-outside-toplevel
@@ -587,12 +594,23 @@ def _execute_native_source_request(
     from .source_boundary_limitations import (  # pylint: disable=import-outside-toplevel
         Proof,
         contract,
-        review_part,
     )
 
     # pylint: disable-next=import-outside-toplevel
     from .source_boundary_limitations import (
         final_body as limited_final,  # pylint: disable=import-outside-toplevel
+    )
+    from .source_boundary_refinement import (  # pylint: disable=import-outside-toplevel
+        Part as RefinedPart,
+    )
+    from .source_boundary_refinement import (  # pylint: disable=import-outside-toplevel
+        Proof as RefinedProof,  # pylint: disable=import-outside-toplevel
+    )
+    from .source_boundary_refinement import (  # pylint: disable=import-outside-toplevel
+        contract as refined_contract,  # pylint: disable=import-outside-toplevel
+    )
+    from .source_boundary_refinement import (  # pylint: disable=import-outside-toplevel
+        review_part,  # pylint: disable=import-outside-toplevel
     )
 
     parts = []
@@ -610,6 +628,18 @@ def _execute_native_source_request(
     )
     _check_input_size(final_body, checkpoint)
     final = ResponseEvidence.model_validate(client.execute(final_body))
+    refined = any(isinstance(part, RefinedPart) for part in parts)
+    if refined:
+        refined_proof = RefinedProof(
+            version="source-native-boundaries/3",
+            logical_request=body,
+            coverage_plan=plan,
+            parts=[RefinedPart.model_validate(part.model_dump()) for part in parts],
+            contract_sha256=refined_contract(),
+        )
+        result = final.model_copy(update={"source_boundary": refined_proof.model_dump(mode="json")})
+        atomic_write(checkpoint / "final-response.json", json_bytes(result.model_dump(mode="json")))
+        return result
     proof = (
         Proof(
             version="source-native-boundaries/2",
