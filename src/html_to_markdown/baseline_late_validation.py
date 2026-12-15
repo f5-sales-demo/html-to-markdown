@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from .baseline_final_findings import compile_retained
 from .baseline_native_context import native_context
 from .baseline_review_renewal import preparation_controller, verify_pending
 from .baseline_validation_requests import validation_request as _validation_request
@@ -36,7 +37,7 @@ from .source_review import (
     scan,
     text_fields,
 )
-from .source_review_jobs import _compile, _request
+from .source_review_jobs import _request
 
 VERSION = "baseline-existing-proposal-validation/1"
 
@@ -46,6 +47,12 @@ def _execution_digest() -> str:
         json_bytes(
             {
                 "module": sha(Path(__file__).read_bytes()),
+                "final_findings": sha(
+                    Path(__file__).with_name("baseline_final_findings.py").read_bytes()
+                ),
+                "classification": sha(
+                    Path(__file__).with_name("source_review_reconciliation.py").read_bytes()
+                ),
                 "renewal": sha(Path(__file__).with_name("baseline_review_renewal.py").read_bytes()),
                 "baseline": sha(Path(__file__).with_name("baseline_source_review.py").read_bytes()),
                 "model_evidence": sha(
@@ -273,8 +280,8 @@ def validate_existing_baseline(output: Path, record: Path, client: Any = None) -
         raise ValueError("stale existing-proposal validation controller or policy")
     _verify_origin(output, saved, selection)
     context, visual, proposal = _context(output, saved)
-    candidate, candidate_visual, projected, files = _compile(
-        output / saved["source"], output, saved, context, proposal
+    candidate, candidate_visual, projected, files = compile_retained(
+        output / saved["source"], output, saved, context, visual, proposal, client
     )
     body = _selected_request(
         context,
