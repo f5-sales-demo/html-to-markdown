@@ -25,6 +25,7 @@ from .enrichment.contracts import EDITOR_MODEL, VALIDATOR_MODEL, StrictModel
 from .enrichment.model_policy import POLICY_VERSION
 from .enrichment.requests import request
 from .media_encoding import current_review_encoding, png_bytes
+from .png_metadata import metadata_proof, preserve_png_metadata
 from .source_binding_context import privacy_context
 
 VERSION = "source-admission/1"
@@ -41,6 +42,7 @@ def review_context_digest() -> str:
                 for name in (
                     "source_review.py",
                     "community_media.py",
+                    "png_metadata.py",
                     "source_review_jobs.py",
                     "source_review_replay.py",
                     "source_existing_context.py",
@@ -413,7 +415,11 @@ def preview_media(
             apply_labels_and_rectangles(clean, transform)
             version = current_review_encoding()
             transform["png_encoding"] = f"portable-{version}"
-            output = png_bytes(clean, encoding_version=version)
+            if not change.strip_metadata and (proof := metadata_proof(decoded)) is not None:
+                transform["png_metadata"] = proof
+            output = preserve_png_metadata(
+                decoded, png_bytes(clean, encoding_version=version), transform
+            )
     transform["output_sha256"] = sha(output)
     # Replay through the independent existing hash/pixel/playback gate as well.
     checked, _ = reviewed_media(
