@@ -9,6 +9,8 @@ import struct
 import pytest
 from PIL import Image, PngImagePlugin
 
+from html_to_markdown import policy_activation
+from html_to_markdown import review_controller_compatibility as registry
 from html_to_markdown.community_media import (
     apply_labels_and_rectangles,
     privacy_png,
@@ -16,7 +18,11 @@ from html_to_markdown.community_media import (
 )
 from html_to_markdown.errors import PublicationBlockedError
 from html_to_markdown.media_encoding import png_bytes
-from html_to_markdown.png_metadata import metadata_proof, preserve_png_metadata
+from html_to_markdown.png_metadata import (
+    historical_png_replay,
+    metadata_proof,
+    preserve_png_metadata,
+)
 from html_to_markdown.source_review import MediaChange, preview_media
 
 
@@ -156,3 +162,48 @@ def test_independent_media_replay_produces_exact_metadata_and_pixels():
     changed["asset_redactions"]["captured"]["png_metadata"]["sha256"] = "0" * 64
     with pytest.raises(PublicationBlockedError, match="invalid"):
         reviewed_media(original, "captured", changed)
+
+
+@pytest.mark.parametrize("disposition", ["accepted", "policy_excluded"])
+def test_historical_png_replay_is_exact_and_scoped(monkeypatch, disposition):
+    original = source()
+    source_sha = hashlib.sha256(original).hexdigest()
+    change = MediaChange(
+        source_sha256=source_sha,
+        rectangles=[[1, 2, 5, 7]],
+        labels=[],
+        frames=[],
+        strip_metadata=False,
+        reason="independently reviewed identifying region",
+    )
+    current, transform = preview_media(original, change, {})
+    retained = {key: value for key, value in transform.items() if key != "png_metadata"}
+    with Image.open(io.BytesIO(original)) as image:
+        clean = Image.new("RGB", image.size)
+        clean.paste(image)
+    apply_labels_and_rectangles(clean, retained)
+    historical = privacy_png(clean, retained)
+    retained["output_sha256"] = hashlib.sha256(historical).hexdigest()
+
+    original_registry = registry.read_registry()
+    item = next(
+        value for value in original_registry["previous"] if value["software_tag"] == "v1.14.59"
+    )
+    monkeypatch.setattr(
+        policy_activation, "controller_digest", lambda: original_registry["controller_sha256"]
+    )
+    saved = {
+        "binding": {"request_context_sha256": item["request_context_sha256"]},
+        "disposition": disposition,
+        "phases": {"validation": {"error": None}},
+        "transforms": {source_sha: retained},
+    }
+    with historical_png_replay(saved):
+        assert preview_media(original, change, {}) == (historical, retained)
+    assert preview_media(original, change, {}) == (current, transform)
+    retained["output_sha256"] = "0" * 64
+    with historical_png_replay(saved), pytest.raises(ValueError, match="exact admitted transform"):
+        preview_media(original, change, {})
+    saved["binding"]["request_context_sha256"] = "a" * 64
+    with historical_png_replay(saved):
+        assert preview_media(original, change, {}) == (current, transform)

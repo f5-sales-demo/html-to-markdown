@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ from .media_observation_jobs import (
 from .media_observation_jobs import (
     confirmed_media_values as _confirmed_media_values,
 )
+from .png_metadata import historical_png_replay
 from .render import split_document
 from .review_controller_compatibility import admission_binding
 from .review_priorities import ReviewPriorities, select_records
@@ -386,10 +388,16 @@ def _review_one(
         relevance = read_relevance(saved, relevance_body, context)
         if saved.get(EXCLUSION_MARKER):
             return review_exclusion(saved, context, visual, relevance, output, record, client)
-        if exclusion_eligible(relevance):
-            excluded = route_relevance(saved, context, visual, relevance, output, record, client)
-            if excluded is not None:
-                return excluded
+        if (
+            exclusion_eligible(relevance)
+            and (
+                excluded := route_relevance(
+                    saved, context, visual, relevance, output, record, client
+                )
+            )
+            is not None
+        ):
+            return excluded
         if saved.get("privacy_exhausted") and phase in {"privacy", "validation"}:
             raise ValueError(
                 "privacy proposal exhausted two corrections; unchanged privacy context remains queued"
@@ -415,15 +423,16 @@ def _review_one(
                 EDITOR_MODEL,
                 privacy_body,
             )
-            candidate, candidate_visual, projected, files = _compile_admission(
-                capture,
-                output,
-                record,
-                context,
-                visual,
-                proposal,
-                client if phase != "replay" else None,
-            )
+            with historical_png_replay(saved) if phase == "replay" else nullcontext():
+                candidate, candidate_visual, projected, files = _compile_admission(
+                    capture,
+                    output,
+                    record,
+                    context,
+                    visual,
+                    proposal,
+                    client if phase != "replay" else None,
+                )
             saved = json.loads(record.read_bytes())
             context["privacy_decision"] = proposal.model_dump()
             context["candidate"] = candidate

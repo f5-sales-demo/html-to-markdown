@@ -5,6 +5,9 @@ from __future__ import annotations
 import binascii
 import hashlib
 import struct
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -92,3 +95,63 @@ def preserve_png_metadata(original: bytes, rendered: bytes, transform: dict[str,
     if metadata_proof(result) != proof:
         raise ValueError("rendered PNG metadata preservation failed")
     return result
+
+
+# Immutable pre-1.14.77 transforms can be reproduced only in explicit offline replay.
+_HISTORICAL_TRANSFORMS: ContextVar[dict[str, Any] | None] = ContextVar(
+    "historical_png_replay_transforms", default=None
+)
+
+
+@contextmanager
+def historical_png_replay(saved: dict[str, Any]) -> Iterator[None]:
+    """Scope a legacy encoding choice to an already admitted historical record."""
+    from .policy_activation import controller_digest  # pylint: disable=import-outside-toplevel
+    from .review_controller_compatibility import (  # pylint: disable=import-outside-toplevel
+        read_registry,
+        validate_registry,
+    )
+
+    transforms = None
+    if (
+        saved.get("disposition") in {"accepted", "policy_excluded"}
+        and saved.get("transforms")
+        and isinstance(saved.get("phases", {}).get("validation"), dict)
+        and saved["phases"]["validation"].get("error") is None
+    ):
+        registry = read_registry()
+        validate_registry(registry)
+        binding = saved["binding"]["request_context_sha256"]
+        if registry["controller_sha256"] == controller_digest() and any(
+            item["request_context_sha256"] == binding
+            and tuple(map(int, item["software_tag"].removeprefix("v").split("."))) < (1, 14, 77)
+            for item in registry["previous"]
+        ):
+            transforms = saved["transforms"]
+    token = _HISTORICAL_TRANSFORMS.set(transforms)
+    try:
+        yield
+    finally:
+        _HISTORICAL_TRANSFORMS.reset(token)
+
+
+def historical_png_transform(source_sha256: str) -> dict[str, Any] | None:
+    """Select legacy PNG output only from the original admitted media transform."""
+    transforms = _HISTORICAL_TRANSFORMS.get()
+    if transforms is None:
+        return None
+    retained = transforms.get(source_sha256)
+    if (
+        not isinstance(retained, dict)
+        or "png_metadata" in retained
+        or retained.get("png_encoding") not in ("portable-1", "portable-2")
+    ):
+        return None
+    return retained
+
+
+def verify_historical_png_transform(source_sha256: str, transform: dict[str, Any]) -> None:
+    """Ensure historical bytes and every transformation field match the admitted record."""
+    retained = historical_png_transform(source_sha256)
+    if retained is not None and retained != transform:
+        raise ValueError("historical PNG replay differs from the exact admitted transform")
