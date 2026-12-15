@@ -7,8 +7,9 @@ from typing import Any
 
 from .curation import blocks, json_bytes
 from .curation_api_evidence import pending_api_evidence
+from .curation_fact_projection import verify_witnesses
 from .curation_input_capacity import CompleteInputCapacityRequired, fit_request
-from .curation_renewal import TOPICS, VERSION, Proposal, projected_fact, retired_reference
+from .curation_renewal import TOPICS, VERSION, Proposal, retired_reference
 from .curation_renewal_evidence import index_candidate_stages
 from .enrichment.analysis import sha
 from .enrichment.contracts import EDITOR_MODEL, VALIDATOR_MODEL, StrictModel
@@ -419,20 +420,38 @@ def verify_validation(
         raise ValueError(
             f"independent curation renewal fact coverage is incomplete: missing={missing}; unexpected={unexpected}; duplicates={duplicates}"
         )
-    retained = {block["address"]: block for block in candidate_fact_blocks(candidate["body"])}
+    retained = {
+        block["address"]: block
+        for block in fact_blocks(
+            [
+                {
+                    "address": b.location,
+                    "sha256": b.sha256,
+                    "text": b.text,
+                    "kind": b.kind,
+                    "start": b.start,
+                    "end": b.end,
+                }
+                for b in blocks(candidate["body"])
+            ]
+        )
+    }
     for fact in validation.facts:
         if fact.source_sha256 != original[fact.source_address]["sha256"]:
             raise ValueError("independent source fact digest changed")
         if len(fact.candidate_addresses) != len(fact.candidate_sha256):
             raise ValueError("independent candidate fact digests are incomplete")
         for address, pin in zip(fact.candidate_addresses, fact.candidate_sha256, strict=True):
-            if (
-                address not in retained
-                or retained[address]["sha256"] != pin
-                or pin != sha(projected_fact(context, candidate, original[fact.source_address]))
-            ):
+            if address not in retained or retained[address]["sha256"] != pin:
                 raise ValueError(
                     f"independent retained fact or payload changed: source={fact.source_address}; candidate={address}; expected=exact Markdown candidate_blocks address and digest, never a native media/frame address"
                 )
+        if fact.candidate_addresses:
+            verify_witnesses(
+                context,
+                candidate,
+                original[fact.source_address],
+                [retained[address] for address in fact.candidate_addresses],
+            )
         if fact.necessary and (not fact.preserved or not fact.candidate_addresses):
             raise ValueError("necessary curation fact was lost")
