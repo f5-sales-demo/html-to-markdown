@@ -148,3 +148,10 @@ def historical_png_transform(source_sha256: str) -> dict[str, Any] | None:
     ):
         return None
     return retained
+
+
+def verify_historical_png_transform(source_sha256: str, transform: dict[str, Any]) -> None:
+    """Ensure historical bytes and every transformation field match the admitted record."""
+    retained = historical_png_transform(source_sha256)
+    if retained is not None and retained != transform:
+        raise ValueError("historical PNG replay differs from the exact admitted transform")

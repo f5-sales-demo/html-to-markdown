@@ -388,10 +388,16 @@ def _review_one(
         relevance = read_relevance(saved, relevance_body, context)
         if saved.get(EXCLUSION_MARKER):
             return review_exclusion(saved, context, visual, relevance, output, record, client)
-        if exclusion_eligible(relevance):
-            excluded = route_relevance(saved, context, visual, relevance, output, record, client)
-            if excluded is not None:
-                return excluded
+        if (
+            exclusion_eligible(relevance)
+            and (
+                excluded := route_relevance(
+                    saved, context, visual, relevance, output, record, client
+                )
+            )
+            is not None
+        ):
+            return excluded
         if saved.get("privacy_exhausted") and phase in {"privacy", "validation"}:
             raise ValueError(
                 "privacy proposal exhausted two corrections; unchanged privacy context remains queued"

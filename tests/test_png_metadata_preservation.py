@@ -9,6 +9,8 @@ import struct
 import pytest
 from PIL import Image, PngImagePlugin
 
+from html_to_markdown import policy_activation
+from html_to_markdown import review_controller_compatibility as registry
 from html_to_markdown.community_media import (
     apply_labels_and_rectangles,
     privacy_png,
@@ -16,7 +18,11 @@ from html_to_markdown.community_media import (
 )
 from html_to_markdown.errors import PublicationBlockedError
 from html_to_markdown.media_encoding import png_bytes
-from html_to_markdown.png_metadata import metadata_proof, preserve_png_metadata
+from html_to_markdown.png_metadata import (
+    historical_png_replay,
+    metadata_proof,
+    preserve_png_metadata,
+)
 from html_to_markdown.source_review import MediaChange, preview_media
 
 
@@ -160,10 +166,6 @@ def test_independent_media_replay_produces_exact_metadata_and_pixels():
 
 @pytest.mark.parametrize("disposition", ["accepted", "policy_excluded"])
 def test_historical_png_replay_is_exact_and_scoped(monkeypatch, disposition):
-    from html_to_markdown import policy_activation
-    from html_to_markdown import review_controller_compatibility as registry
-    from html_to_markdown.png_metadata import historical_png_replay
-
     original = source()
     source_sha = hashlib.sha256(original).hexdigest()
     change = MediaChange(
