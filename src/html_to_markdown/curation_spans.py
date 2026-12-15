@@ -69,10 +69,11 @@ def apply_prose_removals(
             )
         else:
             other.append((block, rule))
-    for index, (block, _, _) in enumerate(selected):
+    for index, (_block, start, end) in enumerate(selected):
         if any(
-            block.start < prior.end and prior.start < block.end for prior, _, _ in selected[:index]
-        ) or any(block.start < prior.end and prior.start < block.end for prior, _ in other):
+            start < prior_end and prior_start < end
+            for _, prior_start, prior_end in selected[:index]
+        ) or any(start < offsets[prior.end] and offsets[prior.start] < end for prior, _ in other):
             raise ValueError("overlapping partial prose structural guards")
     original = body
     for _, start, end in sorted(selected, key=lambda item: item[1], reverse=True):

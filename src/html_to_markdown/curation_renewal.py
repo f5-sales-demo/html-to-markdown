@@ -178,7 +178,10 @@ def _guarded_removals(
     context: dict[str, Any], proposal: Proposal
 ) -> dict[str, list[dict[str, Any]]]:
     indexed = {block["address"]: block for block in context["blocks"]}
-    chosen = []
+    chosen: list[tuple[int, int]] = []
+    offsets = [0]
+    for line in context["body"].splitlines(keepends=True):
+        offsets.append(offsets[-1] + len(line))
     result: dict[str, list[dict[str, Any]]] = {}
     for topic in proposal.topics:
         result[topic.topic] = []
@@ -195,10 +198,16 @@ def _guarded_removals(
                 selected["prose_span"] = prose_guard(
                     block["text"], block["kind"], removal.prose_span.model_dump()
                 )
-            chosen.append(selected)
+            start, end = offsets[block["start"]], offsets[block["end"]]
+            if "prose_span" in selected:
+                start, end = (
+                    start + selected["prose_span"]["start"],
+                    start + selected["prose_span"]["end"],
+                )
+            chosen.append((start, end))
             result[topic.topic].append(selected)
-    chosen.sort(key=lambda block: (block["start"], block["end"]))
-    if any(left["end"] > right["start"] for left, right in zip(chosen, chosen[1:], strict=False)):
+    chosen.sort()
+    if any(left[1] > right[0] for left, right in zip(chosen, chosen[1:], strict=False)):
         raise ValueError("overlapping curation renewal spans across topics")
     return result
 

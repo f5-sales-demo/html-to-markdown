@@ -66,7 +66,12 @@ def _original(output: Path, pin: str) -> tuple[Path, dict[str, Any], dict[str, A
 
 def _qualified_compilation_failure(decision: Proposal, failure: dict[str, Any]) -> bool:
     """Only a proved shared-mask compiler failure may recover its existing proposal."""
-    if failure == {"error": "ambiguous or changed renewal span after preceding topic"}:
+    if failure in (
+        {"error": "ambiguous or changed renewal span after preceding topic"},
+        {"error": "overlapping curation renewal spans across topics"},
+    ):
+        # Current compilation still checks every original structural/prose
+        # guard and rejects actual overlap before independent validation.
         return True
     if failure != {"error": "retirement masks need one current AppStack or Legacy keep placement"}:
         return False
