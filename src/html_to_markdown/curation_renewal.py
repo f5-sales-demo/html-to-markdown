@@ -16,6 +16,7 @@ from .curation import (
     remove_blocks,
 )
 from .curation_fact_projection import projected_fact as project_fact
+from .curation_media import RETIREMENT_MASK_TOPICS
 from .curation_projection import SourceProjection
 from .curation_renewal_media import reviewed_output_media, stage_media
 from .curation_spans import prose_guard
@@ -347,10 +348,7 @@ def _consolidate_retirement_masks(proposal: Proposal) -> None:
         for choice in topic.media:
             if not choice.masks:
                 continue
-            if (
-                topic.topic not in {"legacy-retired", "appstack-retired"}
-                or choice.disposition != "keep"
-            ):
+            if topic.topic not in RETIREMENT_MASK_TOPICS or choice.disposition != "keep":
                 raise ValueError("retirement masks require an AppStack or Legacy keep placement")
             owner = owners.get(choice.sha256)
             if owner is None:
