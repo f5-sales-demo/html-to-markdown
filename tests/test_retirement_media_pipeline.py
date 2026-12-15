@@ -134,8 +134,9 @@ def test_compiled_mask_keeps_exact_image_caption_and_all_other_facts():
     assert candidate["independent_validation_required"]
 
 
-def test_examination_is_readonly_application_and_replay_are_identical(tmp_path):
-    context, proposal, raw, digest = prepared()
+@pytest.mark.parametrize("mask_topic", ["appstack-retired", "smsv2-current"])
+def test_examination_is_readonly_application_and_replay_are_identical(tmp_path, mask_topic):
+    context, proposal, raw, digest = prepared(mask_topic)
     candidate = compile_proposal(context, proposal, {digest: raw})
     policy = policy_for(context, candidate)
     path = tmp_path / "content/docs-cloud-f5-com/how-to/current-dashboard/index.md"
@@ -158,17 +159,26 @@ def test_examination_is_readonly_application_and_replay_are_identical(tmp_path):
     curate_topics(tmp_path, policy=policy)
     assert corpus_digest(tmp_path) == after
     assert not asset.exists()
-    assert (
-        asset.parent / (candidate["media_transforms"][digest]["output_sha256"] + ".png")
-    ).is_file()
+    transformed = candidate["media_transforms"][digest]
+    final_asset = asset.parent / (transformed["output_sha256"] + ".png")
+    assert final_asset.read_bytes() == replay_mask(raw, transformed["specification"])
+    with Image.open(io.BytesIO(raw)) as original, Image.open(final_asset) as final:
+        assert original.crop((10, 0, 30, 20)).tobytes() == final.crop((10, 0, 30, 20)).tobytes()
 
 
-def test_wrong_document_or_unapproved_mask_never_mutates_assets(tmp_path):
-    context, proposal, raw, digest = prepared()
+@pytest.mark.parametrize("mask_topic", ["appstack-retired", "smsv2-current"])
+@pytest.mark.parametrize("fault", ["approval", "source", "output", "pixels"])
+def test_wrong_document_or_unapproved_mask_never_mutates_assets(tmp_path, mask_topic, fault):
+    context, proposal, raw, digest = prepared(mask_topic)
     candidate = compile_proposal(context, proposal, {digest: raw})
     policy = policy_for(context, candidate)
     entry = next(m for t in policy.topics for m in t["media"] if "transformation" in m)
-    entry.pop("renewal_validation_sha256")
+    if fault == "approval":
+        entry.pop("renewal_validation_sha256")
+    elif fault == "output":
+        entry["output_sha256"] = "0" * 64
+    elif fault == "pixels":
+        entry["transformation"]["masks"][0]["source_pixels_sha256"] = "0" * 64
     path = tmp_path / "content/docs-cloud-f5-com/how-to/current-dashboard/index.md"
     path.parent.mkdir(parents=True)
     asset = path.parent / "assets" / (digest + ".png")
@@ -177,8 +187,10 @@ def test_wrong_document_or_unapproved_mask_never_mutates_assets(tmp_path):
     path.write_text(
         serialize_document(PageMetadata.model_validate(context["metadata"]), context["body"])
     )
+    if fault == "source":
+        asset.write_bytes(raw + b"changed")
     before = corpus_digest(tmp_path)
-    with pytest.raises(ValueError, match="independent placement"):
+    with pytest.raises(ValueError):
         curate_topics(tmp_path, policy=policy)
     assert corpus_digest(tmp_path) == before
 
