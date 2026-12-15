@@ -437,6 +437,29 @@ ARC_SHARED_CONTRACTS = (
         },
     ),
 )
+XCSH_ARM64_CONTAINER_LABEL = "xcsh-container-build-arm64"
+XCSH_ARM64_CONTAINER_PROFILE = "container-build-arm64"
+XCSH_ARM64_CONTAINER_SCALE_SET = {
+    "label": XCSH_ARM64_CONTAINER_LABEL,
+    "profile": "container-build",
+    "image": "ghcr.io/f5-sales-demo/self-hosted-runner@sha256:ea973bbd064fe2331664a6f8e3d4bb3edd8b28793b39d08fbe51db247d9f61fb",
+}
+XCSH_ARM64_CONTAINER_WORKFLOW = ".github/workflows/container.yml"
+XCSH_ARM64_CONTAINER_GUARDS = {
+    (XCSH_REPOSITORY, XCSH_ARM64_CONTAINER_WORKFLOW, "container-build-arm64"): (
+        "github.event_name == 'workflow_dispatch' || "
+        "(github.event_name == 'push' && "
+        "(github.ref == format('refs/heads/{0}', github.event.repository.default_branch) "
+        "|| startsWith(github.ref, 'refs/tags/v'))) || "
+        "(github.event_name == 'pull_request' && "
+        "github.event.pull_request.head.repo.full_name == github.repository)"
+    ),
+    (
+        XCSH_REPOSITORY,
+        XCSH_ARM64_CONTAINER_WORKFLOW,
+        "publish-ghcr-arm64",
+    ): "startsWith(github.ref, 'refs/tags/v')",
+}
 XCSH_CANDIDATE_SCALE_SETS = {
     "compute-16-vcpu-candidate": {
         "label": "xcsh-compute-16-vcpu-candidate",
@@ -491,6 +514,7 @@ RESERVED_ARC_LABELS = frozenset(
         PROVIDER_TOOLCHAIN_CANARY_LABEL,
         "terraform-provider-xcsh-32vcpu-candidate",
         "xcsh-container-build",
+        XCSH_ARM64_CONTAINER_LABEL,
         "xcsh-compute",
         "xcsh-compute-16-vcpu-candidate",
         "xcsh-compute-f32-candidate",
@@ -510,6 +534,11 @@ def expected_arc_scale_sets(repository):
 def arc_scale_sets_match_contract(repository, scale_sets):
     """Accept the stable contract or xcsh's exact temporary benchmark extension."""
     expected = expected_arc_scale_sets(repository)
+    if repository == XCSH_REPOSITORY and XCSH_ARM64_CONTAINER_PROFILE in scale_sets:
+        scale_sets = scale_sets.copy()
+        arm64_scale_set = scale_sets.pop(XCSH_ARM64_CONTAINER_PROFILE)
+        if arm64_scale_set != XCSH_ARM64_CONTAINER_SCALE_SET:
+            return False
     if scale_sets == expected:
         return True
     if expected is None:
@@ -548,7 +577,18 @@ def arc_scale_sets_match_contract(repository, scale_sets):
 
 
 def validate_xcsh_candidate_grants(repository, scale_sets, restricted_routes):
-    """Require the exact manual-job grant set for each xcsh candidate label."""
+    """Require exact grants for scoped xcsh runner labels."""
+    if repository == XCSH_REPOSITORY and XCSH_ARM64_CONTAINER_PROFILE in scale_sets:
+        grants = (restricted_routes or {}).get(XCSH_ARM64_CONTAINER_LABEL, [])
+        actual = {
+            (grant.get("repository"), grant.get("workflow"), grant.get("job"))
+            for grant in grants
+            if isinstance(grant, dict)
+        }
+        if actual != set(XCSH_ARM64_CONTAINER_GUARDS):
+            raise AuditError("xcsh ARM64 container grants are invalid")
+        scale_sets = scale_sets.copy()
+        scale_sets.pop(XCSH_ARM64_CONTAINER_PROFILE)
     expected_scale_sets = expected_arc_scale_sets(repository)
     candidate_contract = (
         repository == XCSH_REPOSITORY
@@ -629,6 +669,9 @@ def workflow_on(value):
 
 def benchmark_trust_guard_is_allowed(repository, relative, job_id, route_label, guard):
     """Require the generic same-repository guard for direct restricted routes."""
+    if route_label == XCSH_ARM64_CONTAINER_LABEL:
+        expected = XCSH_ARM64_CONTAINER_GUARDS.get((repository, relative, job_id))
+        return expected is not None and guard == expected
     if route_label == "gitops-terraform":
         expected_events = {
             (".github/workflows/terraform-deploy.yml", "deploy"): "push",
@@ -1302,6 +1345,10 @@ def audit_job(  # noqa: PLR0917
         return errors
     runs_on = scoped_route_label(repository, relative, job_id, job.get("runs-on"))
     exception = exception_for(exceptions, relative, job_id)
+    identity = (repository, relative, job_id)
+    uses_arm64_builder = runs_on == XCSH_ARM64_CONTAINER_LABEL
+    if uses_arm64_builder and identity in XCSH_ARM64_CONTAINER_GUARDS:
+        exception = None
     if isinstance(runs_on, dict):
         if not (
             allows_xcsh_arm64_signing(repository, relative, job_id, job, workflow)
@@ -1347,7 +1394,6 @@ def audit_job(  # noqa: PLR0917
             errors.append(f"{relative}/{job_id}: hosted exception reason is incomplete")
     else:
         profile = default_profile
-        identity = (repository, relative, job_id)
         dynamic_route_labels = trusted_dynamic_route_labels(
             repository,
             relative,

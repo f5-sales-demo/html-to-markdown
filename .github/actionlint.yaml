@@ -68,6 +68,8 @@ self-hosted-runner:
     - xcsh-compute-16-vcpu-candidate
     - xcsh-compute-f32-candidate
     - xcsh-container-build
+    - xcsh-container-build-arm64
+    - xcsh-imac-arm64
     - xcsh-imac-release-arm64
     - xcsh-imac-x64
     - xcsh-socketless
