@@ -10,6 +10,7 @@ from typing import Any
 from jsonschema import Draft202012Validator
 from pydantic import BaseModel, ConfigDict
 
+from .candidate_reference_projection import LEGACY_VERSION as LEGACY_CANDIDATE_VERSION
 from .candidate_reference_projection import MARKER as CANDIDATE_MARKER
 from .candidate_reference_projection import VERSION as CANDIDATE_VERSION
 from .candidate_reference_projection import project_candidate_references
@@ -142,6 +143,7 @@ def source_logical_request(evidence: ResponseEvidence) -> dict[str, Any]:
             ADDRESS_VERSION,
             SHARED_VERSION,
             CANDIDATE_VERSION,
+            LEGACY_CANDIDATE_VERSION,
         }:
             return InputProjectionProof.model_validate(evidence.source_boundary).logical_request
         proof = BoundaryProof.model_validate(evidence.source_boundary)
@@ -258,11 +260,14 @@ def validate_boundary_evidence(evidence: ResponseEvidence) -> dict[str, Any]:
         ADDRESS_VERSION,
         SHARED_VERSION,
         CANDIDATE_VERSION,
+        LEGACY_CANDIDATE_VERSION,
     }:
         projected = InputProjectionProof.model_validate(evidence.source_boundary)
         project = (
-            project_candidate_references
-            if projected.version == CANDIDATE_VERSION
+            partial(
+                project_candidate_references, legacy=projected.version == LEGACY_CANDIDATE_VERSION
+            )
+            if projected.version in {CANDIDATE_VERSION, LEGACY_CANDIDATE_VERSION}
             else project_provenance_request
             if projected.version == PROVENANCE_VERSION
             else project_address_request

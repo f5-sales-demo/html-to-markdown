@@ -26,7 +26,7 @@ def test_complete_candidate_reference_constraints_preserve_source_and_media():
     original = deepcopy(body)
     result = refs.project_candidate_references(body)
     assert result is not None and body == original
-    assert result["input"] == body["input"]
+    assert result["input"][0]["content"][:-1] == body["input"][0]["content"]
     assert result["instructions"] == body["instructions"]
     assert result["model"] == body["model"] and result["reasoning"] == body["reasoning"]
     blocks = request_payload(body)["candidate_blocks"]
@@ -101,7 +101,7 @@ def test_lossless_packed_input_and_native_media_are_byte_exact():
         {"type": "input_image", "image_url": "data:image/png;base64,AA=="}
     )
     result = refs.project_candidate_references(body)
-    assert result["input"] == body["input"]
+    assert result["input"][0]["content"][:-1] == body["input"][0]["content"]
     assert request_payload(result) == payload
 
 
@@ -175,4 +175,62 @@ def test_candidate_projection_and_lossless_source_proof_compose(tmp_path):
     evidence = execute_source_request(body, IndependentClient(), tmp_path)
     assert evidence.source_boundary["version"] == refs.VERSION
     assert evidence.source_boundary["boundary"]["version"] == "source-provenance-projection/1"
+    assert parse_source_response(evidence, RenewalValidation, body["model"], body).approved
+
+
+def test_compact_reference_pairs_are_complete_exact_and_separate_from_source():
+    _, body = inputs()
+    result = refs.project_candidate_references(body)
+    table = json.loads(result["input"][0]["content"][-1]["text"])
+    inventory = request_payload(body)["candidate_blocks"]
+    assert table == {
+        "version": refs.VERSION,
+        "reference_kind": "exact_markdown_candidate_block",
+        "candidate_references": [
+            {"candidate_address": b["address"], "candidate_sha256": b["sha256"]} for b in inventory
+        ],
+    }
+    assert body["input"][0]["content"] == result["input"][0]["content"][:-1]
+    assert result["instructions"] == body["instructions"]
+
+
+@pytest.mark.parametrize("mutation", ["missing", "hash", "address", "duplicate", "kind"])
+def test_altered_reference_pair_index_rejects(mutation):
+    _, body = inputs()
+    result = refs.project_candidate_references(body)
+    if mutation == "missing":
+        result["input"][0]["content"].pop()
+    else:
+        table = json.loads(result["input"][0]["content"][-1]["text"])
+        if mutation == "hash":
+            table["candidate_references"][0]["candidate_sha256"] = "f" * 64
+        elif mutation == "address":
+            table["candidate_references"][0]["candidate_address"] = "media/0"
+        elif mutation == "duplicate":
+            table["candidate_references"].append(table["candidate_references"][0])
+        else:
+            table["reference_kind"] = "media_frames"
+        result["input"][0]["content"][-1]["text"] = json.dumps(table)
+    with pytest.raises(ValueError, match="reference index"):
+        refs.project_candidate_references(result)
+
+
+def test_legacy_projection_request_and_proof_still_replay(tmp_path):
+    _, body = inputs()
+    old = refs.project_candidate_references(body, legacy=True)
+    assert old["input"] == body["input"]
+    assert old["metadata"][refs.MARKER] == refs.LEGACY_VERSION
+    assert refs.project_candidate_references(old) is None
+    payload = request_payload(body)
+    evidence = Client.evidence(old, fixtures.validation(payload, payload["candidate"]))
+    evidence = evidence.model_copy(
+        update={
+            "source_boundary": {
+                "version": refs.LEGACY_VERSION,
+                "logical_request": body,
+                "boundary": None,
+            }
+        }
+    )
+    assert source_logical_request(evidence) == body
     assert parse_source_response(evidence, RenewalValidation, body["model"], body).approved
