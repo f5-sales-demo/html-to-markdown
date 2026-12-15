@@ -11,6 +11,7 @@ from typing import Any
 from .content_inventory import atomic_private
 from .curation import json_bytes, load_curation_policy
 from .curation_input_capacity import indexed_input, request_payload
+from .curation_media import RETIREMENT_MASK_TOPICS
 from .curation_renewal import Proposal, compile_proposal, proposal_context
 from .curation_renewal_media import candidate_visuals, source_media
 from .curation_renewal_review import review_request
@@ -74,13 +75,13 @@ def _qualified_compilation_failure(decision: Proposal, failure: dict[str, Any]) 
         for choice in topic.media:
             if not choice.masks:
                 continue
-            if (
-                topic.topic not in {"legacy-retired", "appstack-retired"}
-                or choice.disposition != "keep"
-            ):
+            if topic.topic not in RETIREMENT_MASK_TOPICS or choice.disposition != "keep":
                 return False
             owners.setdefault(choice.sha256, set()).add(topic.topic)
-    return any(topics == {"legacy-retired", "appstack-retired"} for topics in owners.values())
+    return any(
+        topics == {"legacy-retired", "appstack-retired"} or "smsv2-current" in topics
+        for topics in owners.values()
+    )
 
 
 # Preserve complete old and current bindings alongside the single deterministic projection.
@@ -107,7 +108,11 @@ def validate_existing_curation(
         raise ValueError("selected original feedback differs from the preserved attempt ledger")
     expected_editor = compatible_request(
         review_request(
-            context, visual, feedback=feedback, legacy_capacity=not indexed_input(logical_editor)
+            context,
+            visual,
+            feedback=feedback,
+            legacy_capacity=not indexed_input(logical_editor),
+            legacy_masks="Retirement mask scope version 2:" not in logical_editor["instructions"],
         ),
         logical_editor,
     )
@@ -179,7 +184,11 @@ def validate_existing_curation(
     if old_candidate is not None and _semantic(candidate) != _semantic(old_candidate):
         raise ValueError("current compiler changes the selected original transformation")
     body = review_request(
-        current, visual + candidate_visuals(candidate, raw), candidate, state["feedback"]
+        current,
+        visual + candidate_visuals(candidate, raw),
+        candidate,
+        state["feedback"],
+        legacy_masks=False,
     )
     sectioned = validate_sections(body, directory / "selected-section-validation", client)
     result = {

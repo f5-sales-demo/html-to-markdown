@@ -115,10 +115,10 @@ def test_capacity_queue_preserves_attempt_and_does_not_spend_semantic_correction
     client = Client(source, decision)
     original = jobs.review_request
 
-    def capacity_request(context, visual, candidate=None, feedback=None):
+    def capacity_request(context, visual, candidate=None, feedback=None, *, legacy_masks=False):
         if candidate is not None:
             raise ReviewCapacityRequired("complete curation review exceeds native input capacity")
-        return original(context, visual, candidate, feedback)
+        return original(context, visual, candidate, feedback, legacy_masks=legacy_masks)
 
     monkeypatch.setattr(jobs, "review_request", capacity_request)
     with pytest.raises(ReviewCapacityRequired):

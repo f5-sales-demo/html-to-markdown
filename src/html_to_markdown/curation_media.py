@@ -15,6 +15,7 @@ from .curation_projection import SourceProjection
 from .media_encoding import png_bytes
 
 VERSION = "retirement-mask/1"
+RETIREMENT_MASK_TOPICS = ("legacy-retired", "appstack-retired", "smsv2-current")
 
 
 def sha(value: bytes | str) -> str:
