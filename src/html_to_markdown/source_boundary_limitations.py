@@ -15,8 +15,9 @@ from pydantic import Field
 
 from . import source_boundary_review as core
 from .curation import json_bytes
-from .enrichment.contracts import EDITOR_MODEL, VALIDATOR_MODEL, ResponseEvidence, StrictModel
+from .enrichment.contracts import EDITOR_MODEL, ResponseEvidence, StrictModel
 from .enrichment.gates import parse_response, request_hash
+from .native_validation_capacity import logical_leaf_request, parse_leaf
 from .source_boundary_requests import (
     BoundaryAnalysis,
     BoundaryValidation,
@@ -465,24 +466,18 @@ def replay(evidence: ResponseEvidence) -> dict[str, Any]:
     summaries = []
     for part, scope in zip(proof.parts, plan["partitions"], strict=True):
         analysis = matching_analysis(part.analysis, body, plan, scope)
-        if part.validation.source_boundary is not None:
-            raise ValueError("nested native leaf proof")
         if part.mode == "legacy":
             core._check_analysis(analysis, plan, scope)
             request = LEGACY_REQUEST(body, plan, scope, analysis)
-            if request != part.validation.request:
+            if request != logical_leaf_request(part.validation):
                 raise ValueError("legacy validation request changed")
-            value = parse_response(
-                part.validation, BoundaryValidation, VALIDATOR_MODEL, request_hash(request)
-            )
+            value = parse_leaf(part.validation, BoundaryValidation, request)
             core._check_validation(value, analysis, plan, scope, body)
         else:
             request = validation_body(body, plan, scope, analysis, legacy=legacy)
-            if request != part.validation.request:
+            if request != logical_leaf_request(part.validation):
                 raise ValueError("source-limitations validation request changed")
-            value = parse_response(
-                part.validation, SourceValidation, VALIDATOR_MODEL, request_hash(request)
-            )
+            value = parse_leaf(part.validation, SourceValidation, request)
             validate_limits(value, analysis, plan, scope, body)
         summaries.append(core._summary(part, analysis, value))
     expected = final_body(body, plan, summaries)

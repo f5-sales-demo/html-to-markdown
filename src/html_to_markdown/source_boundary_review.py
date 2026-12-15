@@ -18,6 +18,7 @@ from .enrichment.codex_client import is_transient_error
 from .enrichment.contracts import EDITOR_MODEL, VALIDATOR_MODEL, ResponseEvidence, StrictModel
 from .enrichment.gates import parse_response, request_hash
 from .errors import TransportFailure
+from .native_validation_capacity import logical_leaf_request, parse_leaf, project_validation
 from .private_storage import atomic_write
 from .source_address_projection import MARKER as ADDRESS_MARKER
 from .source_address_projection import VERSION as ADDRESS_VERSION
@@ -374,12 +375,12 @@ def _part_response(
         raise ValueError("unsafe source boundary checkpoint path")
     if path.exists():
         previous = ResponseEvidence.model_validate_json(path.read_bytes())
-        if previous.request != body or previous.source_boundary is not None:
+        if logical_leaf_request(previous) != body:
             raise ValueError("source boundary checkpoint addresses different complete input")
         if previous.error and not is_transient_error(previous.error):
             raise BoundaryTransportFailure(previous)
         try:
-            value = parse_response(previous, schema, body["model"], request_hash(body))
+            value = parse_leaf(previous, schema, body)
             check(value)
             return previous, value
         except ValueError:
@@ -388,13 +389,18 @@ def _part_response(
             _retire(path, client, previous)
     if client is None:
         raise ValueError("complete native source part evidence is unavailable")
-    _check_input_size(body, path.parent)
-    evidence = ResponseEvidence.model_validate(client.execute(body))
+    projected = project_validation(body)
+    if projected is None:
+        _check_input_size(body, path.parent)
+        evidence = ResponseEvidence.model_validate(client.execute(body))
+    else:
+        _check_input_size(projected, path.parent)
+        evidence = _execute_shared_source(body, projected, client, path.parent / "validation-input")
     atomic_write(path, json_bytes(evidence.model_dump(mode="json")))
     if evidence.error:
         raise BoundaryTransportFailure(evidence)
     try:
-        value = parse_response(evidence, schema, body["model"], request_hash(body))
+        value = parse_leaf(evidence, schema, body)
         check(value)
     except ValueError:
         _retire(path, client, evidence)
