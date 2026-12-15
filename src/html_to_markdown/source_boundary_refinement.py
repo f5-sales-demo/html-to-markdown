@@ -13,8 +13,8 @@ from . import source_boundary_limitations as limits
 from . import source_boundary_review as core
 from .curation import json_bytes
 from .enrichment.codex_client import is_transient_error
-from .enrichment.contracts import EDITOR_MODEL, ResponseEvidence, StrictModel
-from .enrichment.gates import parse_response, request_hash
+from .enrichment.contracts import ResponseEvidence, StrictModel
+from .enrichment.gates import request_hash
 from .native_validation_capacity import logical_leaf_request, parse_leaf
 from .private_storage import atomic_write
 from .source_boundary_requests import BoundaryAnalysis, BoundaryValidation, boundary_plan
@@ -219,11 +219,9 @@ def replay(evidence: ResponseEvidence) -> dict[str, Any]:
     for part, scope in zip(proof.parts, plan["partitions"], strict=True):
         if part.prior_analysis is not None or part.prior_validation is not None:
             request = analysis_body(body, plan, scope, part)
-            if part.analysis.request != request:
+            if logical_leaf_request(part.analysis) != request:
                 raise ValueError("native refinement observation changed")
-            analysis = parse_response(
-                part.analysis, BoundaryAnalysis, EDITOR_MODEL, request_hash(request)
-            )
+            analysis = parse_leaf(part.analysis, BoundaryAnalysis, request)
             limits.structural(analysis, plan, scope)
             request = validation_body(body, plan, scope, part, analysis)
             value = parse_leaf(part.validation, limits.SourceValidation, request)

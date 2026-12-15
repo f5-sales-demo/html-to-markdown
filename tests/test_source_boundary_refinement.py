@@ -15,6 +15,7 @@ from html_to_markdown import source_boundary_refinement as refinement
 from html_to_markdown import source_boundary_requests as requests
 from html_to_markdown import source_boundary_review as core
 from html_to_markdown.curation import json_bytes
+from html_to_markdown.source_input_pool import restore
 
 
 class ProtocolClient(Client):
@@ -23,8 +24,15 @@ class ProtocolClient(Client):
         self.fail = fail
 
     def execute(self, current):  # pylint: disable=arguments-renamed
+        actual = current
+        payload = json.loads(current["input"][0]["content"][0]["text"])
+        if payload.get("version") == "complete-source-input/1":
+            current = deepcopy(current)
+            current["input"][0]["content"][0]["text"] = json.dumps(restore(payload))
         if current["text"]["format"]["name"] != "sourcelimitationsvalidation":
-            return super().execute(current)
+            result = super().execute(current)
+            value = json.loads(result.response["output"][0]["content"][0]["text"])
+            return evidence(actual, value)
         alternate = deepcopy(current)
         alternate["text"]["format"]["name"] = "boundaryvalidation"
         alternate["text"]["format"]["schema"] = requests.BoundaryValidation.model_json_schema()
@@ -38,7 +46,7 @@ class ProtocolClient(Client):
             no_unverified_candidate_changes=not self.fail,
             publication_approved=False,
         )
-        return evidence(current, value)
+        return evidence(actual, value)
 
 
 def prior(original, plan, scope):
@@ -62,8 +70,28 @@ def source(monkeypatch):
     return original, plan
 
 
-def test_feedback_refines_complete_parts_and_exact_final_replay(source, tmp_path):
+def expanded_observation(builder):
+    def complete_observation(*args):
+        result = builder(*args)
+        payload = json.loads(result["input"][0]["content"][0]["text"])
+        payload["repeated_source_metadata"] = [
+            "Complete supplied synthetic source metadata. " * 200
+        ] * 140
+        result["input"][0]["content"][0]["text"] = json.dumps(payload)
+        return result
+
+    return complete_observation
+
+
+@pytest.mark.parametrize("projected_observation", [False, True])
+def test_feedback_refines_complete_parts_and_exact_final_replay(
+    source, tmp_path, monkeypatch, projected_observation
+):
     original, plan = source
+    if projected_observation:
+        monkeypatch.setattr(
+            refinement, "analysis_body", expanded_observation(refinement.analysis_body)
+        )
     originals = {}
     for scope in plan["partitions"]:
         observation, validation = prior(original, plan, scope)
@@ -79,6 +107,8 @@ def test_feedback_refines_complete_parts_and_exact_final_replay(source, tmp_path
     assert core.validate_boundary_evidence(result) == original
     assert all(p.read_bytes() == raw for p, raw in originals.items())
     for part in result.source_boundary["parts"]:
+        if projected_observation:
+            assert part["analysis"]["source_boundary"]["version"] == "source-shared-input/1"
         assert (
             "Synthetic prior missing readable control text."
             in part["analysis"]["request"]["instructions"]
