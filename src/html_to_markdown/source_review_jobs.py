@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ from .media_observation_jobs import (
 from .media_observation_jobs import (
     confirmed_media_values as _confirmed_media_values,
 )
+from .png_metadata import historical_png_replay
 from .render import split_document
 from .review_controller_compatibility import admission_binding
 from .review_priorities import ReviewPriorities, select_records
@@ -415,15 +417,16 @@ def _review_one(
                 EDITOR_MODEL,
                 privacy_body,
             )
-            candidate, candidate_visual, projected, files = _compile_admission(
-                capture,
-                output,
-                record,
-                context,
-                visual,
-                proposal,
-                client if phase != "replay" else None,
-            )
+            with historical_png_replay(saved) if phase == "replay" else nullcontext():
+                candidate, candidate_visual, projected, files = _compile_admission(
+                    capture,
+                    output,
+                    record,
+                    context,
+                    visual,
+                    proposal,
+                    client if phase != "replay" else None,
+                )
             saved = json.loads(record.read_bytes())
             context["privacy_decision"] = proposal.model_dump()
             context["candidate"] = candidate

@@ -25,7 +25,7 @@ from .enrichment.contracts import EDITOR_MODEL, VALIDATOR_MODEL, StrictModel
 from .enrichment.model_policy import POLICY_VERSION
 from .enrichment.requests import request
 from .media_encoding import current_review_encoding, png_bytes
-from .png_metadata import metadata_proof, preserve_png_metadata
+from .png_metadata import historical_png_transform, metadata_proof, preserve_png_metadata
 from .source_binding_context import privacy_context
 
 VERSION = "source-admission/1"
@@ -424,12 +424,20 @@ def preview_media(
             apply_labels_and_rectangles(clean, transform)
             version = current_review_encoding()
             transform["png_encoding"] = f"portable-{version}"
-            if not change.strip_metadata and (proof := metadata_proof(decoded)) is not None:
+            historical = historical_png_transform(sha(raw))
+            if (
+                historical is None
+                and not change.strip_metadata
+                and (proof := metadata_proof(decoded)) is not None
+            ):
                 transform["png_metadata"] = proof
             output = preserve_png_metadata(
                 decoded, png_bytes(clean, encoding_version=version), transform
             )
     transform["output_sha256"] = sha(output)
+    retained = historical_png_transform(sha(raw))
+    if retained is not None and retained != transform:
+        raise ValueError("historical PNG replay differs from the exact admitted transform")
     # Replay through the independent existing hash/pixel/playback gate as well.
     checked, _ = reviewed_media(
         raw,
