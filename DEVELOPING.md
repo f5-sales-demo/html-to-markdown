@@ -816,3 +816,22 @@ Replay rebuilds every actual request and verifies its original response; it neve
 rebinds failed evidence. Retrying a transport preserves the failed final response
 and reuses only verified completed scopes. This protocol grants no editorial
 allowance and does not enable a recurring trigger.
+
+
+### Exact source text limitations
+
+Complete native source proofs retain exact text locations for source-authored
+metadata clipping and body inconsistencies. A location binds an allowed original
+JSON pointer, the SHA-256 of its complete UTF-8 string, character offsets and the
+exact supplied substring. Metadata clipping must end at the original string
+boundary. The reader preserves unknown continuations and rejects candidate
+fields, unsupported categories, altered strings and unlocated uncertainty.
+
+Versions `source-native-boundaries/9` and `source-native-boundaries/10` retain
+each original observation and failed validator beside its independently checked
+continuation. Version 10 covers additional partitions with separate observations
+and validators. Replay reconstructs every actual request, checks all native
+pixels and phase requirements, and verifies the complete final source decision.
+Text locations grant no editor correction, candidate transformation, stage
+exception or publication approval. Source admission, corpus validation and exact
+receipt deployment remain separate requirements.
