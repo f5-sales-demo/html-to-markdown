@@ -128,14 +128,18 @@ def source_logical_request(evidence: ResponseEvidence) -> dict[str, Any]:
         evidence.source_boundary
         and evidence.source_boundary.get("version") == "source-native-boundaries/4"
     ):
-        from .source_boundary_followup import Proof as FollowupLogicalProof  # pylint: disable=import-outside-toplevel
+        from .source_boundary_followup import (  # pylint: disable=import-outside-toplevel
+            Proof as FollowupLogicalProof,  # pylint: disable=import-outside-toplevel
+        )
 
         return FollowupLogicalProof.model_validate(evidence.source_boundary).logical_request
     if (
         evidence.source_boundary
         and evidence.source_boundary.get("version") == "source-native-boundaries/3"
     ):
-        from .source_boundary_refinement import Proof as RefinementLogicalProof  # pylint: disable=import-outside-toplevel
+        from .source_boundary_refinement import (  # pylint: disable=import-outside-toplevel
+            Proof as RefinementLogicalProof,  # pylint: disable=import-outside-toplevel
+        )
 
         return RefinementLogicalProof.model_validate(evidence.source_boundary).logical_request
     if (

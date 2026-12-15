@@ -62,15 +62,29 @@ def contract() -> str:
     ).hexdigest()
 
 
-def returned_feedback(
+def _prior_source(
     body: dict[str, Any], plan: dict[str, Any], scope: dict[str, Any], part: previous.Part
-) -> str:
+) -> tuple[BoundaryAnalysis, dict[str, Any]]:
+    if part.prior_analysis is None and part.prior_validation is None:
+        analysis = limits.matching_analysis(part.analysis, body, plan, scope)
+        request = limits.validation_body(body, plan, scope, analysis)
+        if logical_leaf_request(part.validation) != request:
+            request = limits.validation_body(body, plan, scope, analysis, legacy=True)
+        if logical_leaf_request(part.validation) != request:
+            raise ValueError("source follow-up prior validation changed")
+        return analysis, request
     request = previous.analysis_body(body, plan, scope, part)
     if logical_leaf_request(part.analysis) != request:
         raise ValueError("source follow-up prior observation changed")
     analysis = parse_leaf(part.analysis, BoundaryAnalysis, request)
     limits.structural(analysis, plan, scope)
-    request = previous.validation_body(body, plan, scope, part, analysis)
+    return analysis, previous.validation_body(body, plan, scope, part, analysis)
+
+
+def returned_feedback(
+    body: dict[str, Any], plan: dict[str, Any], scope: dict[str, Any], part: previous.Part
+) -> str:
+    analysis, request = _prior_source(body, plan, scope, part)
     validation = parse_leaf(part.validation, limits.SourceValidation, request)
     reason = ""
     try:
@@ -99,9 +113,13 @@ def returned_feedback(
 def analysis_body(
     body: dict[str, Any], plan: dict[str, Any], scope: dict[str, Any], part: previous.Part
 ) -> dict[str, Any]:
-    return limits.prompt_note(
-        previous.analysis_body(body, plan, scope, part), returned_feedback(body, plan, scope, part)
+    base = (
+        limits.analysis_body(body, plan, scope, True)
+        if part.prior_analysis is None and part.prior_validation is None
+        else previous.analysis_body(body, plan, scope, part)
     )
+    base.setdefault("metadata", {})["native_validator_feedback"] = "1"
+    return limits.prompt_note(base, returned_feedback(body, plan, scope, part))
 
 
 def validation_body(
@@ -111,10 +129,12 @@ def validation_body(
     part: previous.Part,
     analysis: BoundaryAnalysis,
 ) -> dict[str, Any]:
-    return limits.prompt_note(
-        previous.validation_body(body, plan, scope, part, analysis),
-        returned_feedback(body, plan, scope, part),
+    base = (
+        limits.validation_body(body, plan, scope, analysis)
+        if part.prior_analysis is None and part.prior_validation is None
+        else previous.validation_body(body, plan, scope, part, analysis)
     )
+    return limits.prompt_note(base, returned_feedback(body, plan, scope, part))
 
 
 def review_followup(
@@ -157,6 +177,55 @@ def review_followup(
     return result, core._summary(result, analysis, validation)
 
 
+def _direct_failed_part(
+    body: dict[str, Any], plan: dict[str, Any], scope: dict[str, Any], checkpoint: Path
+) -> previous.Part | None:
+    base = checkpoint / "native-source-limitations-v2" / str(scope["index"])
+    candidates = [
+        base / "scope-analysis.json",
+        base / "analysis.json",
+        checkpoint / str(scope["index"]) / "analysis.json",
+    ]
+    for name in ("scope-validation.json", "scoped-validation.json", "validation.json"):
+        validated = base / name
+        if not validated.is_file():
+            continue
+        if validated.is_symlink():
+            raise ValueError("unsafe prior source validation")
+        validation = ResponseEvidence.model_validate_json(validated.read_bytes())
+        if (
+            logical_leaf_request(validation)["text"]["format"]["name"]
+            != "sourcelimitationsvalidation"
+        ):
+            continue
+        matches = []
+        for observed in candidates:
+            if not observed.is_file():
+                continue
+            if observed.is_symlink():
+                raise ValueError("unsafe prior source observation")
+            part = previous.Part(
+                analysis=ResponseEvidence.model_validate_json(observed.read_bytes()),
+                validation=validation,
+                mode="source-limitations",
+            )
+            try:
+                analysis, request = _prior_source(body, plan, scope, part)
+            except ValueError:
+                continue
+            matches.append((part, analysis, request))
+        if not matches:
+            raise ValueError("source follow-up prior validation has no exact observation")
+        part, analysis, request = matches[0]
+        checked = parse_leaf(part.validation, limits.SourceValidation, request)
+        try:
+            limits.validate_limits(checked, analysis, plan, scope, body)
+        except ValueError:
+            return part
+        break
+    return None
+
+
 def review_part(
     body: dict[str, Any], plan: dict[str, Any], scope: dict[str, Any], client: Any, checkpoint: Path
 ) -> tuple[limits.Part, dict[str, Any]]:
@@ -184,7 +253,50 @@ def review_part(
             limits.validate_limits(validation, analysis, plan, scope, body)
         except ValueError:
             return review_followup(body, plan, scope, client, checkpoint, part)
+        return part, core._summary(part, analysis, validation)
+    prepared = checkpoint / "native-direct-followup-inputs" / (str(scope["index"]) + ".json")
+    if prepared.exists():
+        if prepared.is_symlink():
+            raise ValueError("unsafe direct source follow-up input")
+        value = json.loads(prepared.read_bytes())
+        if (
+            value.get("version") != "source-direct-followup/1"
+            or value.get("logical_request_sha256") != request_hash(body)
+            or value.get("partition_sha256") != scope["partition_sha256"]
+        ):
+            raise ValueError("direct source follow-up addresses different complete input")
+        direct = previous.Part.model_validate(value["previous_source"])
+        if direct.prior_analysis is not None or direct.prior_validation is not None:
+            raise ValueError("direct source follow-up has an unsupported lineage")
+        returned_feedback(body, plan, scope, direct)
+        return review_followup(body, plan, scope, client, checkpoint, direct)
     return previous.review_part(body, plan, scope, client, checkpoint)
+
+
+def prepare_direct_followup(
+    body: dict[str, Any], plan: dict[str, Any], scope: dict[str, Any], checkpoint: Path
+) -> Path:
+    """Prepare one exact failed-source input without changing original journals or budgets."""
+    direct = _direct_failed_part(body, plan, scope, checkpoint)
+    if direct is None:
+        raise ValueError("no failed direct source validation qualifies for follow-up")
+    returned_feedback(body, plan, scope, direct)
+    path = checkpoint / "native-direct-followup-inputs" / (str(scope["index"]) + ".json")
+    if path.is_symlink() or any(parent.is_symlink() for parent in path.parents):
+        raise ValueError("unsafe prepared direct source follow-up")
+    raw = json_bytes(
+        {
+            "version": "source-direct-followup/1",
+            "logical_request_sha256": request_hash(body),
+            "partition_sha256": scope["partition_sha256"],
+            "previous_source": direct.model_dump(mode="json"),
+        }
+    )
+    if path.exists() and path.read_bytes() != raw:
+        raise ValueError("prepared direct source follow-up changed")
+    if not path.exists():
+        atomic_write(path, raw)
+    return path
 
 
 def _previous_part(
