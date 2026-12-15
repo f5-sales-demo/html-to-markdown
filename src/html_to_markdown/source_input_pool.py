@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+from collections.abc import Callable
 from typing import Any
 
 from .enrichment.analysis import sha
@@ -35,7 +36,9 @@ def integer(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def pack(payload: dict[str, Any]) -> dict[str, Any]:
+def pack(
+    payload: dict[str, Any], *, text_units: Callable[[str], list[str]] | None = None
+) -> dict[str, Any]:
     """Factor repeated shapes and complete lines; page remaining distinct structure."""
     original = canonical(payload)
     shapes: list[list[str]] = []
@@ -82,7 +85,9 @@ def pack(payload: dict[str, Any]) -> dict[str, Any]:
         if isinstance(value, str) and len(value) >= 32:
             indices = [
                 text(line[start : start + CHUNK])
-                for line in value.splitlines(keepends=True)
+                for line in (
+                    text_units(value) if text_units is not None else value.splitlines(keepends=True)
+                )
                 for start in range(0, len(line), CHUNK)
             ]
             return [2, indices] if len(indices) <= PAGE else [5, paged([[2, [i]] for i in indices])]
