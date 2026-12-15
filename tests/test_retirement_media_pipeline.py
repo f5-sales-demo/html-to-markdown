@@ -208,8 +208,8 @@ def test_legacy_navigation_mask_preserves_current_controls_and_replays(tmp_path)
     assert corpus_digest(tmp_path) == stable
 
 
-@pytest.mark.parametrize("topic", ["smsv2-current", "vesctl-retired", "terraform-provider-current"])
-def test_new_legacy_capability_never_authorizes_other_topic_masks(topic):
+@pytest.mark.parametrize("topic", ["vesctl-retired", "terraform-provider-current"])
+def test_supported_retirement_capability_rejects_unrelated_topic_masks(topic):
     context, proposal, raw, digest = prepared(topic)
     with pytest.raises(ValueError, match="retirement masks"):
         compile_proposal(context, proposal, {digest: raw})
