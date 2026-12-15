@@ -95,7 +95,9 @@ def fact_span(
     stages = candidate.get("stages", [])
     projected, origins, positions = _replay(body, json_bytes(stages))
     if projected != candidate["body"]:
-        raise ValueError("independent retained fact or payload changed: curation source projection does not reproduce complete candidate")
+        raise ValueError(
+            "independent retained fact or payload changed: curation source projection does not reproduce complete candidate"
+        )
     return _span(origins, positions, start, end)
 
 
