@@ -124,6 +124,20 @@ def has_retryable_boundary(saved: dict[str, Any]) -> bool:
 # Each version keeps its sealed logical input; complete replay remains mandatory separately.
 # pylint: disable-next=too-many-return-statements
 def source_logical_request(evidence: ResponseEvidence) -> dict[str, Any]:
+    if evidence.source_boundary and evidence.source_boundary.get("version") in {
+        "source-native-boundaries/6",
+        "source-native-boundaries/7",
+    }:
+        from . import (  # pylint: disable=import-outside-toplevel
+            source_native_nested,
+            source_native_scoped,
+        )
+
+        if evidence.source_boundary["version"] == "source-native-boundaries/6":
+            return source_native_nested.Proof.model_validate(
+                evidence.source_boundary
+            ).logical_request
+        return source_native_scoped.Proof.model_validate(evidence.source_boundary).logical_request
     if (
         evidence.source_boundary
         and evidence.source_boundary.get("version") == "source-native-boundaries/4"
@@ -258,8 +272,22 @@ def _summary(
 
 # Each sealed proof format retains its explicit historical replay path.
 # pylint: disable-next=too-many-return-statements
+# Version-specific proof contracts remain explicit.
+# pylint: disable-next=too-many-branches,too-many-return-statements
 def validate_boundary_evidence(evidence: ResponseEvidence) -> dict[str, Any]:
     """Reconstruct every leaf request and final actual request; no response is rebound."""
+    if evidence.source_boundary and evidence.source_boundary.get("version") in {
+        "source-native-boundaries/6",
+        "source-native-boundaries/7",
+    }:
+        from . import (  # pylint: disable=import-outside-toplevel
+            source_native_nested,
+            source_native_scoped,
+        )
+
+        if evidence.source_boundary["version"] == "source-native-boundaries/6":
+            return source_native_nested.replay(evidence)
+        return source_native_scoped.replay(evidence)
     if (
         evidence.source_boundary
         and evidence.source_boundary.get("version") == "source-native-boundaries/4"
