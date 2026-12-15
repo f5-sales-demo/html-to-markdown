@@ -6,6 +6,7 @@ import base64
 import hashlib
 import io
 import re
+from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Literal
@@ -197,6 +198,19 @@ def validate_limits(
     part: dict[str, Any],
     body: dict[str, Any],
 ) -> None:
+    """Keep ordinary source limitations bound to independently checked native regions."""
+    _validate_limits(value, analysis, plan, part, body, lambda limitation: bool(limitation.regions))
+
+
+# pylint: disable-next=too-many-locals,too-many-branches
+def _validate_limits(
+    value: SourceValidation,
+    analysis: BoundaryAnalysis,
+    plan: dict[str, Any],
+    part: dict[str, Any],
+    body: dict[str, Any],
+    source_location: Callable[[Limitation], bool],
+) -> None:
     structural(analysis, plan, part)
     core._check_validation(value, analysis, plan, part, body)
     if (
@@ -228,7 +242,7 @@ def validate_limits(
             if index < 0 or index >= len(analysis.unresolved):
                 raise ValueError("limitation addresses another unresolved item")
             indices.add(index)
-        if not limitation.regions:
+        if not source_location(limitation):
             raise ValueError("unlocated source uncertainty")
         for region in limitation.regions:
             p = positions.get(region.position)

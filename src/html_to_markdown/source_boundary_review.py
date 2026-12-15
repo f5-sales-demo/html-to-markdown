@@ -126,6 +126,22 @@ def has_retryable_boundary(saved: dict[str, Any]) -> bool:
 def source_logical_request(evidence: ResponseEvidence) -> dict[str, Any]:
     if (
         evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/10"
+    ):
+        # pylint: disable-next=import-outside-toplevel
+        from .source_native_all_text import Proof as AllTextProof
+
+        return AllTextProof.model_validate(evidence.source_boundary).logical_request
+    if (
+        evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/9"
+    ):
+        # pylint: disable-next=import-outside-toplevel
+        from .source_native_text_locations import Proof as TextSourceProof
+
+        return TextSourceProof.model_validate(evidence.source_boundary).logical_request
+    if (
+        evidence.source_boundary
         and evidence.source_boundary.get("version") == "source-native-boundaries/5"
     ):
         # pylint: disable-next=import-outside-toplevel
@@ -297,6 +313,22 @@ def _summary(
 # pylint: disable-next=too-many-branches,too-many-return-statements,too-many-locals
 def validate_boundary_evidence(evidence: ResponseEvidence) -> dict[str, Any]:
     """Reconstruct every leaf request and final actual request; no response is rebound."""
+    if (
+        evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/10"
+    ):
+        # pylint: disable-next=import-outside-toplevel
+        from .source_native_all_text import replay as replay_all_text
+
+        return replay_all_text(evidence)
+    if (
+        evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/9"
+    ):
+        # pylint: disable-next=import-outside-toplevel
+        from .source_native_text_locations import replay as replay_text_source
+
+        return replay_text_source(evidence)
     if (
         evidence.source_boundary
         and evidence.source_boundary.get("version") == "source-native-boundaries/5"
