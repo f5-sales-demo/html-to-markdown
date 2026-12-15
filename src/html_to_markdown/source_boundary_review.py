@@ -124,6 +124,27 @@ def has_retryable_boundary(saved: dict[str, Any]) -> bool:
 # Each version keeps its sealed logical input; complete replay remains mandatory separately.
 # pylint: disable-next=too-many-return-statements
 def source_logical_request(evidence: ResponseEvidence) -> dict[str, Any]:
+    if (
+        evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/5"
+    ):
+        # pylint: disable-next=import-outside-toplevel
+        from .source_native_phase_manifests import Proof as PhaseProof
+
+        return PhaseProof.model_validate(evidence.source_boundary).logical_request
+    if (
+        evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/8"
+    ):
+        # pylint: disable-next=import-outside-toplevel
+        from .source_native_region_feedback import Proof as RegionProof
+
+        return RegionProof.model_validate(evidence.source_boundary).logical_request
+    if (
+        evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-shared-input/2"
+    ):
+        return InputProjectionProof.model_validate(evidence.source_boundary).logical_request
     if evidence.source_boundary and evidence.source_boundary.get("version") in {
         "source-native-boundaries/6",
         "source-native-boundaries/7",
@@ -273,9 +294,33 @@ def _summary(
 # Each sealed proof format retains its explicit historical replay path.
 # pylint: disable-next=too-many-return-statements
 # Version-specific proof contracts remain explicit.
-# pylint: disable-next=too-many-branches,too-many-return-statements
+# pylint: disable-next=too-many-branches,too-many-return-statements,too-many-locals
 def validate_boundary_evidence(evidence: ResponseEvidence) -> dict[str, Any]:
     """Reconstruct every leaf request and final actual request; no response is rebound."""
+    if (
+        evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/5"
+    ):
+        # pylint: disable-next=import-outside-toplevel
+        from .source_native_phase_manifests import replay as replay_phase
+
+        return replay_phase(evidence)
+    if (
+        evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/8"
+    ):
+        # pylint: disable-next=import-outside-toplevel
+        from .source_native_region_feedback import replay as replay_region
+
+        return replay_region(evidence)
+    if (
+        evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-shared-input/2"
+    ):
+        # pylint: disable-next=import-outside-toplevel
+        from .source_shared_serialized import replay as replay_serialized
+
+        return replay_serialized(evidence)
     if evidence.source_boundary and evidence.source_boundary.get("version") in {
         "source-native-boundaries/6",
         "source-native-boundaries/7",
@@ -588,8 +633,10 @@ def _execute_shared_source(
     shared: dict[str, Any],
     client: Any,
     checkpoint: Path,
+    *,
+    version: str = SHARED_VERSION,
 ) -> ResponseEvidence:
-    directory = checkpoint / SHARED_VERSION.replace("/", "-")
+    directory = checkpoint / version.replace("/", "-")
     if directory.is_symlink() or any(p.is_symlink() for p in directory.parents):
         raise ValueError("unsafe shared source checkpoint")
     for name, data in (("logical-request.json", body), ("shared-request.json", shared)):
@@ -601,7 +648,7 @@ def _execute_shared_source(
             atomic_write(path, raw)
     actual = _execute_native_source_request(shared, client, directory / "native")
     shared_proof = InputProjectionProof(
-        version=SHARED_VERSION, logical_request=body, boundary=actual.source_boundary
+        version=version, logical_request=body, boundary=actual.source_boundary
     )
     result = actual.model_copy(update={"source_boundary": shared_proof.model_dump(mode="json")})
     atomic_write(directory / "final-response.json", json_bytes(result.model_dump(mode="json")))
@@ -617,6 +664,17 @@ def _execute_native_source_request(
     shared = project_shared_request(body)
     if shared is not None and native_characters(shared, allow_image_boundaries=True) <= 1048576:
         return _execute_shared_source(body, shared, client, checkpoint)
+    # pylint: disable-next=import-outside-toplevel
+    from .source_shared_serialized import VERSION as SERIALIZED_VERSION
+
+    # pylint: disable-next=import-outside-toplevel
+    from .source_shared_serialized import project as project_serialized
+
+    serialized = project_serialized(body)
+    if serialized is not None:
+        return _execute_shared_source(
+            body, serialized, client, checkpoint, version=SERIALIZED_VERSION
+        )
     if not _has_text_marker(body):
         text = text_plan(body)
         if text is not None:
