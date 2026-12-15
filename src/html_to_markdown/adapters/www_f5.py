@@ -24,6 +24,7 @@ from html_to_markdown.models import DiscoveredPage, ExtractedPage, FetchResult, 
 from html_to_markdown.urls import validate_source_url
 
 from .base import SourceAdapter
+from .www_components import preserve_components
 
 
 class WwwF5Adapter(SourceAdapter):
@@ -161,6 +162,7 @@ class WwwF5Adapter(SourceAdapter):
         if not isinstance(main, Tag):
             raise NavigationOnlyError(f"no marketing main content: {page.final_url}")
         clone = BeautifulSoup(str(main), "html.parser")
+        preserve_components(clone)
         # Accordion controls carry authored FAQ questions. Preserve their labels
         # as headings when the scoped answer is present, before removing UI controls.
         for button in clone.select("button[aria-controls]"):
@@ -169,7 +171,7 @@ class WwwF5Adapter(SourceAdapter):
             if any(
                 isinstance(answer, Tag) and answer.get_text(" ", strip=True) for answer in answers
             ):
-                button.name = "h3"
+                button.name = "div" if button.find(re.compile(r"^h[1-6]$")) else "h3"
                 button.attrs = {}
                 for icon in button.select("svg"):
                     icon.decompose()
@@ -189,35 +191,29 @@ class WwwF5Adapter(SourceAdapter):
             ".promo-band",
             '[class*="gated" i]',
             '[data-testid*="gated" i]',
-            '[class*="related-resource" i]',
-            '[class*="cta-" i]',
-            '[data-testid*="cta" i]',
             "#f5-footer",
         ):
             for element in clone.select(selector):
                 element.decompose()
         for section in clone.select("section"):
             heading = section.find(["h2", "h3"])
-            if heading and heading.get_text(" ", strip=True).casefold() == "next steps":
+            if (
+                heading
+                and heading.get_text(" ", strip=True).casefold() == "next steps"
+                and not any(
+                    not anchor.get_text(" ", strip=True)
+                    .casefold()
+                    .startswith(("request a trial", "contact us", "try it now", "start trial"))
+                    for anchor in section.select("a[href]")
+                )
+            ):
                 section.decompose()
         for anchor in clone.select("a"):
             if anchor.attrs is None:
                 continue
-            classes = " ".join(anchor.get("class", []))
             label = anchor.get_text(" ", strip=True).casefold()
-            if (
-                re.search(r"\b(button|cta)\b", classes, re.I)
-                or ("bg-primary" in classes and "inline-flex" in classes)
-                or label.startswith(("request a trial", "contact us", "try it now"))
-            ):
+            if label.startswith(("request a trial", "contact us", "try it now", "start trial")):
                 anchor.decompose()
-        seen_images: set[str] = set()
-        for image in clone.select("img"):
-            source = str(image.get("src") or image.get("data-src") or "")
-            if source in seen_images:
-                image.decompose()
-            else:
-                seen_images.add(source)
         for heading in clone.select("h1, h2, h3, h4, h5, h6"):
             if not heading.get_text(" ", strip=True) and not heading.find("img"):
                 heading.decompose()

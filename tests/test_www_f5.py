@@ -190,7 +190,7 @@ def test_soft_404_and_empty_main() -> None:
         WwwF5Adapter().extract(base)
 
 
-def test_metadata_fallbacks_and_duplicate_image_removal() -> None:
+def test_metadata_fallbacks_and_repeated_image_preservation() -> None:
     product = page("product")
     product.html = """<html><head><title>Fallback title</title>
       <script type="application/ld+json">not valid JSON</script>
@@ -204,7 +204,7 @@ def test_metadata_fallbacks_and_duplicate_image_removal() -> None:
     assert result.metadata.title == "Fallback title"
     assert result.metadata.publication_date is None
     assert result.metadata.modification_date is None
-    assert len(render_html(result.html, product.url).assets) == 1
+    assert result.html.count("https://cdn.studio.f5.com/images/a.svg") == 2
 
 
 def test_solution_extraction_preserves_heading_descendants_and_discards_scoped_chrome() -> None:
