@@ -4,13 +4,22 @@ import json
 from copy import deepcopy
 
 import pytest
+from test_source_native_boundaries import Client as ProtocolBase
+from test_source_native_boundaries import body as original_body
 from test_source_native_boundaries import evidence, image_content
 from test_source_provenance_projection import Decision, logical_request
 
+import html_to_markdown.enrichment.native_visuals as native
+import html_to_markdown.source_boundary_requests as requests
 from html_to_markdown import native_validation_capacity as capacity
+from html_to_markdown import source_boundary_limitations as limits
 from html_to_markdown.curation_input_capacity import native_characters
 from html_to_markdown.enrichment.gates import request_hash
-from html_to_markdown.source_boundary_review import _check_input_size, _part_response
+from html_to_markdown.source_boundary_review import (
+    BoundaryTransportFailure,
+    _check_input_size,
+    _part_response,
+)
 from html_to_markdown.source_input_pool import restore
 
 
@@ -117,7 +126,6 @@ def test_projected_validation_cannot_waive_a_failed_required_check(tmp_path):
 
 
 def test_interrupted_projected_leaf_resumes_same_input_and_preserves_failure(tmp_path):
-    from html_to_markdown.source_boundary_review import BoundaryTransportFailure
 
     body = original()
     path = tmp_path / "validation.json"
@@ -134,12 +142,6 @@ def test_interrupted_projected_leaf_resumes_same_input_and_preserves_failure(tmp
 
 @pytest.mark.parametrize("reject_phase", [False, True])
 def test_projected_validation_in_complete_native_v2_replay(monkeypatch, tmp_path, reject_phase):
-    from test_source_native_boundaries import Client as ProtocolBase
-    from test_source_native_boundaries import body as original_body
-
-    import html_to_markdown.enrichment.native_visuals as native
-    import html_to_markdown.source_boundary_requests as requests
-    from html_to_markdown import source_boundary_limitations as limits
 
     monkeypatch.setattr(native, "MAX_DECODED_BYTES", 600)
     monkeypatch.setattr(requests, "MAX_DECODED_BYTES", 600)
@@ -157,7 +159,8 @@ def test_projected_validation_in_complete_native_v2_replay(monkeypatch, tmp_path
     monkeypatch.setattr(limits, "validation_body", complete_validation)
 
     class ProtocolClient(ProtocolBase):
-        def execute(self, current):
+        def execute(self, body):
+            current = body
             name = current["text"]["format"]["name"]
             if name == "sourcelimitationsvalidation":
                 payload = json.loads(current["input"][0]["content"][0]["text"])
