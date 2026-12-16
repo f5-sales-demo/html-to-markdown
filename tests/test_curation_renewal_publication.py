@@ -135,7 +135,10 @@ def test_actual_planner_replay_and_catalog_pins_are_deterministic(tmp_path):
     assert all((destination / name).read_bytes() == data for name, data in first.items())
     staged = load_curation_policy(destination / "curation_policy.json")
     assert staged.sha256 == result["policy_sha256"] == reviewed_policy(output, [source]).sha256
-    assert all(topic["version"].endswith(".1") for topic in staged.topics)
+    current_versions = {topic["id"]: topic["version"] for topic in load_curation_policy().topics}
+    for topic in staged.topics:
+        major, minor, patch = current_versions[topic["id"]].split(".")
+        assert topic["version"] == f"{major}.{minor}.{int(patch) + 1}"
     # Complete source content and model prose never enter the public receipt/catalog.
     assert all(
         b"curl --fail" not in data and b"Expect healthy origins" not in data

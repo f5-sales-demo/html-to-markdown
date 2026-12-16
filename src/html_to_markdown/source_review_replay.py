@@ -6,10 +6,12 @@ import json
 import tempfile
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from .content_inventory import atomic_private
+from .curation import historical_curation_replay
 from .enrichment.analysis import sha
 from .review_controller_compatibility import replay_provenance
 from .source_relevance_route import copy_relevance_history
@@ -18,14 +20,24 @@ Replay = Callable[[Path, Path, Path, str, Any], dict[str, Any]]
 
 
 def _verify_review_record(
-    capture: Path, output: Path, record: dict[str, Any], replay: Replay
+    capture: Path,
+    output: Path,
+    record: dict[str, Any],
+    replay: Replay,
+    sealed_records: dict[str, str] | None,
 ) -> tuple[str, dict[str, str]] | None:
     if "path" not in record:
         return None
     path = output / record["path"]
-    saved = json.loads(path.read_bytes())
+    data = path.read_bytes()
+    saved = json.loads(data)
     if saved["disposition"] not in {"accepted", "policy_excluded"}:
         return None
+    historical_policy = None
+    if sealed_records is not None:
+        if sha(data) != sealed_records.get(record["path"]):
+            raise ValueError("source admission decision changed")
+        historical_policy = saved["binding"].get("curation_policy_sha256")
     # Replay into an isolated copy so verification never repairs its target.
     with tempfile.TemporaryDirectory(prefix="source-review-replay-") as directory:
         scratch = Path(directory)
@@ -39,8 +51,9 @@ def _verify_review_record(
                         atomic_private(scratch / "media" / cache.name, cache.read_bytes())
         copy_relevance_history(output, scratch, saved)
         copy = scratch / "document.json"
-        atomic_private(copy, path.read_bytes())
-        actual = replay(capture, scratch, copy, "replay", None)
+        atomic_private(copy, data)
+        with historical_curation_replay(historical_policy):
+            actual = replay(capture, scratch, copy, "replay", None)
         if actual != saved:
             raise ValueError("source admission replay differs from receipt")
     expected = {}
@@ -53,7 +66,13 @@ def _verify_review_record(
     return saved["binding"]["request_context_sha256"], expected
 
 
-def verify_source_reviews(capture: Path, output: Path, replay: Replay) -> dict[str, Any]:
+def verify_source_reviews(
+    capture: Path,
+    output: Path,
+    replay: Replay,
+    *,
+    sealed_records: dict[str, str] | None = None,
+) -> dict[str, Any]:
     """Replay independent complete admissions concurrently; inspect every retained byte."""
     inventory = json.loads((output / "review-inventory.json").read_bytes())
     expected = {}
@@ -62,7 +81,13 @@ def verify_source_reviews(capture: Path, output: Path, replay: Replay) -> dict[s
         try:
             # map yields original inventory order, independent of completion order.
             for result in pool.map(
-                lambda record: _verify_review_record(capture, output, record, replay),
+                partial(
+                    _verify_review_record,
+                    capture,
+                    output,
+                    replay=replay,
+                    sealed_records=sealed_records,
+                ),
                 inventory["documents"],
             ):
                 if result is not None:

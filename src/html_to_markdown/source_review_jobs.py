@@ -727,6 +727,8 @@ def run_reviews(
     return result
 
 
-def verify_reviews(capture: Path, output: Path) -> dict[str, Any]:
+def verify_reviews(
+    capture: Path, output: Path, *, sealed_records: dict[str, str] | None = None
+) -> dict[str, Any]:
     """Replay every complete admission through the bounded independent verifier."""
-    return verify_source_reviews(capture, output, review_one)
+    return verify_source_reviews(capture, output, review_one, sealed_records=sealed_records)

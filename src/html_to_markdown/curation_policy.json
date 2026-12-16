@@ -14255,6 +14255,102 @@
           "documents": ["https://www.f5.com/products/distributed-cloud-services"],
           "reason": "reviewed captured current functionality or independent concept/product illustration",
           "sha256": "ebdf7532514bc96ae5f19da8b52d0840bd38d106dc6b39546007ac0d010dd134"
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://my.f5.com/manage/s/article/K000153133"],
+          "reason": "Independently verified current documentation media placement",
+          "sha256": "2f4bad9ae760070025aaecaa58ea4342c9e839fab1fbb62471eeca9aaa4efc04"
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://my.f5.com/manage/s/article/K000153133"],
+          "reason": "Independently verified current documentation media placement",
+          "sha256": "659e96ee0e3ccc2c269a939d8222e74b860b00b0347ef5e214d71332008eb723"
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://my.f5.com/manage/s/article/K000153133"],
+          "reason": "Independently verified current documentation media placement",
+          "sha256": "65ab4e1d2c26466b23918643725e579efbb2ac3664849caeec4e2f64a1283dd7"
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://my.f5.com/manage/s/article/K000153133"],
+          "reason": "Independently verified current documentation media placement",
+          "sha256": "d203db3747d45ec9c6e5028fac2d31091bb70e5cae7eb1994ed8cdc9a90a85d9"
+        },
+        {
+          "disposition": "keep",
+          "documents": [
+            "https://docs.cloud.f5.com/docs-v2/ddos-and-transit-services/how-tos/network-firewall/l3l4-ddos-mitigation"
+          ],
+          "reason": "Independently verified current documentation media placement",
+          "sha256": "03bc2f313760d203193617f10622fbd71232167ef2d8b010f050d6a2ede2ec84"
+        },
+        {
+          "disposition": "keep",
+          "documents": [
+            "https://docs.cloud.f5.com/docs-v2/ddos-and-transit-services/how-tos/network-firewall/l3l4-ddos-mitigation"
+          ],
+          "reason": "Independently verified current documentation media placement",
+          "sha256": "0605ed06158c6ff8eb70760058d8f34b105dfa8a70247a2adfb8c243fabf0a96"
+        },
+        {
+          "disposition": "keep",
+          "documents": [
+            "https://docs.cloud.f5.com/docs-v2/ddos-and-transit-services/how-tos/network-firewall/l3l4-ddos-mitigation"
+          ],
+          "reason": "Independently verified current documentation media placement",
+          "sha256": "0a8f56f58897b214b4f633fc08fc39083e8c7ba6e3949a40f61a7ff0956fc067"
+        },
+        {
+          "disposition": "keep",
+          "documents": [
+            "https://docs.cloud.f5.com/docs-v2/ddos-and-transit-services/how-tos/network-firewall/l3l4-ddos-mitigation"
+          ],
+          "reason": "Independently verified current documentation media placement",
+          "sha256": "50af0938af1485f1511101b9039aa54db3d699647e86298f67417bd42104f59b"
+        },
+        {
+          "disposition": "keep",
+          "documents": [
+            "https://docs.cloud.f5.com/docs-v2/ddos-and-transit-services/how-tos/network-firewall/l3l4-ddos-mitigation"
+          ],
+          "reason": "Independently verified current documentation media placement",
+          "sha256": "a62d0e9cdb6b845ad220119091f73fe23d39ddbd7c10b00d844f46b735a7b324"
+        },
+        {
+          "disposition": "keep",
+          "documents": [
+            "https://docs.cloud.f5.com/docs-v2/ddos-and-transit-services/how-tos/network-firewall/l3l4-ddos-mitigation"
+          ],
+          "reason": "Independently verified current documentation media placement",
+          "sha256": "aecbd645112645f1ff1fa8156ef9d9d8149f6b201edc81d255cbc0295e59fada"
+        },
+        {
+          "disposition": "keep",
+          "documents": [
+            "https://docs.cloud.f5.com/docs-v2/ddos-and-transit-services/how-tos/network-firewall/l3l4-ddos-mitigation"
+          ],
+          "reason": "Independently verified current documentation media placement",
+          "sha256": "b058dce46078291b8b77ad93bec4fd80ca917a862e3bd1eea8c91b181c2882aa"
+        },
+        {
+          "disposition": "keep",
+          "documents": [
+            "https://docs.cloud.f5.com/docs-v2/ddos-and-transit-services/how-tos/network-firewall/l3l4-ddos-mitigation"
+          ],
+          "reason": "Independently verified current documentation media placement",
+          "sha256": "c8df3a456c04ae67fa6e756e73717f9fedd9a23dae61dce6b74172e197d270c5"
+        },
+        {
+          "disposition": "keep",
+          "documents": [
+            "https://docs.cloud.f5.com/docs-v2/ddos-and-transit-services/how-tos/network-firewall/l3l4-ddos-mitigation"
+          ],
+          "reason": "Independently verified current documentation media placement",
+          "sha256": "ddfa94742f26c96e2a93d10f97d6aa1ea2bb4768eb2e10cff6f8efb50aeef1f4"
         }
       ],
       "retired_identities": [
@@ -14359,7 +14455,7 @@
         "https://f5-sales-demo.github.io/api-specs-enriched/api-reference/sites/operations/vesioschemaviewssecuremesh_siteapilist/",
         "https://f5-sales-demo.github.io/api-specs-enriched/api-reference/sites/operations/vesioschemaviewssecuremesh_siteapireplace/"
       ],
-      "version": "1.0.0"
+      "version": "1.0.1"
     },
     {
       "candidate_detectors": ["\\bapp[_ -]?stack\\b", "\\bvolt[_ -]?stack\\b", "vesioschemaviewsvoltstack_siteapi"],

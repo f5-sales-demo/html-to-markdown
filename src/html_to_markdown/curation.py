@@ -11,10 +11,14 @@ removal is guarded by source identity, structural address and exact span digest.
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import html
 import json
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -522,8 +526,39 @@ class CurationPolicy:
         return sorted(url for url in found if check(url) or canonical(url) in excluded)
 
 
+_HISTORICAL_POLICY_SHA256 = "858065850536674ffd98ac60d146fee1d6210ec6bd86d5490ff3f05be165cac7"
+_HISTORICAL_REPLAY_POLICY: ContextVar[CurationPolicy | None] = ContextVar(
+    "historical_source_replay_policy", default=None
+)
+
+
+@lru_cache(maxsize=1)
+def _released_83_policy() -> CurationPolicy:
+    root = Path(__file__).parent
+    data = gzip.decompress((root / "curation_policy_v1_14_83.json.gz").read_bytes())
+    if digest(data) != "b6b6c927fee6e9e75ccde7ec5dd10afac3e1b9953c69e07f9643a18cbd3ef3e8":
+        raise ValueError("historical curation registry bytes changed")
+    policy = _parse_curation_policy(data, root)
+    if policy.sha256 != _HISTORICAL_POLICY_SHA256:
+        raise ValueError("historical effective curation policy changed")
+    return policy
+
+
+@contextmanager
+def historical_curation_replay(policy_sha256: str | None) -> Iterator[None]:
+    """Reconstruct a released policy for a receipt-pinned offline replay."""
+    policy = _released_83_policy() if policy_sha256 == _HISTORICAL_POLICY_SHA256 else None
+    token = _HISTORICAL_REPLAY_POLICY.set(policy)
+    try:
+        yield
+    finally:
+        _HISTORICAL_REPLAY_POLICY.reset(token)
+
+
 def load_curation_policy(path: Path | None = None) -> CurationPolicy:
     if path is None:
+        if (historical := _HISTORICAL_REPLAY_POLICY.get()) is not None:
+            return historical
         from .policy_activation import active_policy_path  # pylint: disable=import-outside-toplevel
 
         path = active_policy_path() or Path(__file__).with_name("curation_policy.json")
@@ -532,13 +567,16 @@ def load_curation_policy(path: Path | None = None) -> CurationPolicy:
 
 @lru_cache(maxsize=8)
 def _load_curation_policy(path: Path) -> CurationPolicy:
-    data = path.read_bytes()
+    return _parse_curation_policy(path.read_bytes(), path.parent)
+
+
+def _parse_curation_policy(data: bytes, directory: Path) -> CurationPolicy:
     raw = json.loads(data)
     linked = bytearray(data)
     for topic in raw["topics"]:
         if catalog := topic.get("review_catalog"):
-            target = (path.parent / catalog["path"]).resolve()
-            if path.parent.resolve() not in target.parents:
+            target = (directory / catalog["path"]).resolve()
+            if directory.resolve() not in target.parents:
                 raise ValueError("curation review catalog escapes policy directory")
             payload = target.read_bytes()
             if digest(payload) != catalog["sha256"]:
@@ -552,9 +590,9 @@ def _load_curation_policy(path: Path) -> CurationPolicy:
         for evidence in topic["evidence_inputs"]:
             if "path" not in evidence:
                 continue
-            target = (path.parent / evidence["path"]).resolve()
+            target = (directory / evidence["path"]).resolve()
             if (
-                path.parent.resolve() not in target.parents
+                directory.resolve() not in target.parents
                 or digest(target.read_bytes()) != evidence["sha256"]
             ):
                 raise ValueError("curation evidence digest/path mismatch")
