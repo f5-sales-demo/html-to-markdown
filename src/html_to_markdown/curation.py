@@ -585,10 +585,18 @@ def _has_unverifiable_video(body: str) -> bool:
         return False
     links: Counter[str] = Counter()
     for token in MarkdownIt("commonmark", {"html": True}).enable("table").parse(body):
+        href: str | int | float | None = None
+        has_embedded_media = False
         for child in token.children or []:
-            href = child.attrGet("href")
-            if child.type == "link_open" and isinstance(href, str) and _VIDEO_LINK.match(href):
-                links[href] += 1
+            if child.type == "link_open":
+                href = child.attrGet("href")
+                has_embedded_media = False
+            elif child.type == "link_close":
+                if not has_embedded_media and isinstance(href, str) and _VIDEO_LINK.match(href):
+                    links[href] += 1
+                href = None
+            elif child.type in {"image", "html_inline"}:
+                has_embedded_media = True
 
     # A parsed hyperlink only accounts for its exact destination in the source.
     # Additional occurrences, image destinations and unparsed markup stay guarded.

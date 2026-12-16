@@ -274,6 +274,11 @@ def test_media_requires_exact_review_and_changed_bytes_omit(tmp_path: Path) -> N
             False,
         ),
         ("![Remote media](https://www.youtube.com/example)", True),
+        ("[![Video thumbnail](assets/still.png)](https://youtu.be/example)", True),
+        (
+            '[<img src="assets/still.png" alt="Video thumbnail">](https://youtu.be/example)',
+            True,
+        ),
         ('<video src="https://example.com/walkthrough.mp4"></video>', True),
         ('<iframe src="https://www.youtube.com/embed/example"></iframe>', True),
         (
