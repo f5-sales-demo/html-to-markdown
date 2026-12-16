@@ -10,6 +10,7 @@ from typer.testing import CliRunner
 from html_to_markdown.cli import app
 from html_to_markdown.curation import (
     CurationPolicy,
+    blocks,
     curate_topics,
     digest,
     json_bytes,
@@ -142,6 +143,38 @@ def test_reviewed_dependency_guards_and_reapplication(tmp_path: Path) -> None:
         )
     )
     assert curate_topics(tmp_path, policy=policy)["counts"]["omit"] == 1
+
+
+@pytest.mark.parametrize("valid_guard", [True, False])
+def test_reviewed_structural_dependency_guard(tmp_path: Path, valid_guard: bool) -> None:
+    raw = copy.deepcopy(load_curation_policy().raw)
+    topic = next(t for t in raw["topics"] if t["id"] == "vesctl-retired")
+    target = BASE + "retired-optional"
+    topic["retired_urls"].append(target)
+    after = "# Guide\n\nKeep the required step.\n"
+    before = after + f"\nSee the [optional guide]({target}).\n"
+    block = blocks(before)[-1]
+    topic["documents"].append(
+        {
+            "url": BASE + "reviewed-structural",
+            "disposition": "keep",
+            "input_sha256": digest(before.encode()),
+            "output_sha256": digest(after.encode()),
+            "block_removals": [
+                {"location": block.location, "sha256": block.sha256 if valid_guard else "0" * 64}
+            ],
+        }
+    )
+    policy = CurationPolicy(raw, digest(json_bytes(raw)))
+    path = document(tmp_path, "reviewed-structural", before)
+    audit = curate_topics(tmp_path, policy=policy)
+    if valid_guard:
+        assert audit["counts"]["keep"] == 1
+        assert split_document(path.read_text())[1] == after
+        assert curate_topics(tmp_path, policy=policy)["counts"]["keep"] == 1
+    else:
+        assert audit["counts"]["omit"] == 1
+        assert not path.exists()
 
 
 def test_derived_relationship_is_pruned_without_omitting_source(tmp_path: Path) -> None:
