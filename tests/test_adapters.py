@@ -6,6 +6,7 @@ from html_to_markdown.adapters.docs_cloud import DocsCloudAdapter
 from html_to_markdown.adapters.my_f5 import MyF5Adapter
 from html_to_markdown.errors import AuthenticationWallError, NavigationOnlyError, NotFoundError
 from html_to_markdown.models import FetchResult
+from html_to_markdown.render import render_html
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -26,6 +27,38 @@ def test_docs_extraction_and_metadata() -> None:
     assert result.metadata.modification_date == "2025-02-03"
     assert "Global F5 header" not in result.html
     assert "Select Service" not in result.html
+
+
+def test_docs_extract_preserves_headings_wrapped_in_publisher_fragment_links() -> None:
+    url = "https://docs.f5.com/docs-v2/example"
+    page = FetchResult(
+        url=url,
+        final_url=url,
+        status_code=200,
+        html="""<main>
+          <a class="group !no-underline" href="#overview">
+            <h2 id="overview">Configure <em>Service Policy</em></h2>
+          </a>
+          <p>Read the <a href="#overview">overview</a>.</p>
+          <img src="/first.png" alt="First image">
+          <a class="group !no-underline" href="#other">
+            <h3 id="details">Other reference</h3>
+          </a>
+          <a class="group !no-underline" href="#examples">
+            <h3 id="examples">Examples</h3><img src="/second.png" alt="Second image">
+          </a>
+        </main>""",
+    )
+
+    extracted = DocsCloudAdapter().extract(page)
+    rendered = render_html(extracted.html, url)
+
+    assert rendered.body.startswith("## Configure *Service Policy*\n")
+    assert f"[overview]({url}#overview)" in rendered.body
+    assert f"[Other reference]({url}#other)" in rendered.body
+    assert extracted.candidate_links == ["#overview", "#overview", "#other", "#examples"]
+    assert [asset.alt for asset in rendered.assets] == ["First image", "Second image"]
+    assert rendered.body.count("Examples") == 1
 
 
 def test_docs_navigation_only_and_soft_404() -> None:

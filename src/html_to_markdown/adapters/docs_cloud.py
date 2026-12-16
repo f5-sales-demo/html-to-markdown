@@ -23,6 +23,30 @@ from html_to_markdown.urls import validate_source_url
 from .base import SourceAdapter
 
 
+def _unwrap_publisher_heading_links(content: BeautifulSoup) -> None:
+    """Keep headings wrapped in the publisher's generated fragment links."""
+    for anchor in content.select('a.group[href^="#"]'):
+        if set(anchor.attrs) != {"class", "href"} or set(anchor.get("class", [])) != {
+            "group",
+            "!no-underline",
+        }:
+            continue
+        children = [
+            child for child in anchor.children if isinstance(child, Tag) or str(child).strip()
+        ]
+        if len(children) != 1 or not isinstance(children[0], Tag):
+            continue
+        heading = children[0]
+        heading_id = heading.get("id")
+        if (
+            heading.name in {"h1", "h2", "h3", "h4", "h5", "h6"}
+            and heading_id
+            and anchor["href"] == f"#{heading_id}"
+            and not heading.select_one("a[href]")
+        ):
+            anchor.unwrap()
+
+
 class DocsCloudAdapter(SourceAdapter):
     source_id = "docs-cloud-f5-com"
     root_url = "https://docs.cloud.f5.com/docs-v2"
@@ -232,6 +256,7 @@ class DocsCloudAdapter(SourceAdapter):
         if len(links) >= 3 and len(content_nodes) < 5 and len(text_without_links.strip()) < 300:
             raise NavigationOnlyError(f"navigation-only page: {page.final_url}")
         candidate_links = [str(anchor["href"]) for anchor in clone.select("a[href]")]
+        _unwrap_publisher_heading_links(clone)
         return ExtractedPage(
             metadata=self.normalize_metadata(page, str(clone)),
             html=str(clone),
