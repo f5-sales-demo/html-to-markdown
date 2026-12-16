@@ -6,12 +6,13 @@ import time
 from collections import Counter
 from copy import deepcopy
 from pathlib import Path
+from shutil import copyfile
 
 import pytest
 
 from html_to_markdown import source_review_jobs as jobs
 from html_to_markdown.content_policy import load_content_policy
-from html_to_markdown.curation import json_bytes, load_curation_policy
+from html_to_markdown.curation import historical_curation_replay, json_bytes, load_curation_policy
 from html_to_markdown.enrichment.analysis import sha
 
 
@@ -167,10 +168,6 @@ def test_sealed_replay_uses_only_the_exact_receipt_bound_historical_policy(tmp_p
 
 
 def test_historical_api_policy_cache_does_not_cross_replay_scope(tmp_path):
-    from shutil import copyfile
-
-    from html_to_markdown.curation import historical_curation_replay
-
     historical = "858065850536674ffd98ac60d146fee1d6210ec6bd86d5490ff3f05be165cac7"
     current = load_curation_policy().sha256
     policy = Path(load_content_policy.__code__.co_filename).with_name("content_policy.json")
