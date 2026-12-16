@@ -148,6 +148,13 @@ class VesctlFilter:
             ):
                 return VesctlResult(body, [{"reason": "changed_authored_review_input"}], omit=True)
             retained = body
+            if rules := decision.get("block_removals"):
+                from .curation import remove_blocks  # pylint: disable=import-outside-toplevel
+
+                try:
+                    retained = remove_blocks(body, rules)
+                except ValueError:
+                    return VesctlResult(body, [{"reason": "stale_dependency_guard"}], omit=True)
             for replacement in decision.get("replacements", []):
                 old, new = replacement["source"], replacement["destination"]
                 if retained.count(old) != replacement["count"]:
