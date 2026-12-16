@@ -69,7 +69,20 @@ jobs:
           curl --fail --silent --show-error --retry 3 \
             https://f5-sales-demo.github.io/html-to-markdown/api/revision.json > final-baseline.json
           test "$(jq -er .publication_sha256 final-baseline.json)" = "$BASELINE_SHA256"
+          gh api "repos/$REPOSITORY/immutable-releases" \
+            --jq '{enabled, enforced_by_owner}' > immutable-release-settings.json
+          if ! jq -e '.enabled == true' immutable-release-settings.json >/dev/null; then
+            echo "::error::immutable releases must be enabled before promoting reviewed content"
+            exit 1
+          fi
           gh release edit "$CANDIDATE_TAG" --repo "$REPOSITORY" --draft=false --latest=false
+          gh api "repos/$REPOSITORY/releases/tags/$CANDIDATE_TAG" \
+            --jq '{tag_name, draft, immutable}' > promoted-release.json
+          if ! jq -e --arg tag "$CANDIDATE_TAG" \
+            '.tag_name == $tag and .draft == false and .immutable == true' promoted-release.json >/dev/null; then
+            echo "::error::the exact reviewed release must be immutable before Pages dispatch"
+            exit 1
+          fi
           gh workflow run github-pages-deploy.yml --repo "$REPOSITORY" --ref main \
             -f "snapshot-tag=$CANDIDATE_TAG" -f "publication-sha256=$RECEIPT_SHA256"
       - name: Hold the snapshot lock until the exact receipt is deployed
@@ -97,6 +110,8 @@ jobs:
           path: |
             deployed.json
             final-baseline.json
+            immutable-release-settings.json
+            promoted-release.json
             deployed-candidate.json
             candidate/publication.json
             candidate/manifest.json
