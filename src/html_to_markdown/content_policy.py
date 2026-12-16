@@ -249,9 +249,13 @@ class ContentPolicy:
         }
 
 
-@lru_cache(maxsize=8)
 def load_content_policy(path: Path | None = None) -> ContentPolicy:
     path = path or Path(__file__).with_name("content_policy.json")
+    return _load_content_policy(path, load_curation_policy())
+
+
+@lru_cache(maxsize=8)
+def _load_content_policy(path: Path, curation_policy: CurationPolicy) -> ContentPolicy:
     policy_bytes = path.read_bytes()
     raw = json.loads(policy_bytes)
     identity = raw["catalog"]
@@ -262,7 +266,13 @@ def load_content_policy(path: Path | None = None) -> ContentPolicy:
     if _digest(catalog_bytes) != identity["sha256"]:
         raise ValueError("catalog digest mismatch")
     decoded = gzip.decompress(catalog_bytes) if catalog_path.suffix == ".gz" else catalog_bytes
-    return ContentPolicy(raw, json.loads(decoded), _digest(policy_bytes), _digest(catalog_bytes))
+    return ContentPolicy(
+        raw,
+        json.loads(decoded),
+        _digest(policy_bytes),
+        _digest(catalog_bytes),
+        curation_policy=curation_policy,
+    )
 
 
 def record_exclusion(store: StateStore, url: str, origin: str) -> None:
