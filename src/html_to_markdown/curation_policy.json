@@ -14258,33 +14258,25 @@
         },
         {
           "disposition": "keep",
-          "documents": [
-            "https://my.f5.com/manage/s/article/K000153133"
-          ],
+          "documents": ["https://my.f5.com/manage/s/article/K000153133"],
           "reason": "Independently verified current documentation media placement",
           "sha256": "2f4bad9ae760070025aaecaa58ea4342c9e839fab1fbb62471eeca9aaa4efc04"
         },
         {
           "disposition": "keep",
-          "documents": [
-            "https://my.f5.com/manage/s/article/K000153133"
-          ],
+          "documents": ["https://my.f5.com/manage/s/article/K000153133"],
           "reason": "Independently verified current documentation media placement",
           "sha256": "659e96ee0e3ccc2c269a939d8222e74b860b00b0347ef5e214d71332008eb723"
         },
         {
           "disposition": "keep",
-          "documents": [
-            "https://my.f5.com/manage/s/article/K000153133"
-          ],
+          "documents": ["https://my.f5.com/manage/s/article/K000153133"],
           "reason": "Independently verified current documentation media placement",
           "sha256": "65ab4e1d2c26466b23918643725e579efbb2ac3664849caeec4e2f64a1283dd7"
         },
         {
           "disposition": "keep",
-          "documents": [
-            "https://my.f5.com/manage/s/article/K000153133"
-          ],
+          "documents": ["https://my.f5.com/manage/s/article/K000153133"],
           "reason": "Independently verified current documentation media placement",
           "sha256": "d203db3747d45ec9c6e5028fac2d31091bb70e5cae7eb1994ed8cdc9a90a85d9"
         },
