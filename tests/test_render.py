@@ -120,3 +120,26 @@ def test_capability_cards_preserve_title_and_description_boundaries() -> None:
     assert "<p>Verify expected records.</p>" in rendered
     assert "Latency Measure milliseconds." in " ".join(rendered.split())
     assert "> Preserve the warning." in body
+
+
+def test_figure_heading_preserves_image_and_its_single_caption() -> None:
+    html = """<h2><div><div><img src="/figure.png" alt="Figure: Edit settings"></div></div>
+    <span>Figure: Edit settings</span></h2><h2>Concepts</h2>"""
+    rendered = render_html(html, "https://docs.cloud.f5.com/docs-v2/example")
+    assert rendered.body == "![Figure: Edit settings](asset://00000000)\n\n## Concepts\n"
+
+
+def test_nested_legend_cell_preserves_unlabeled_image() -> None:
+    html = """<table><tr><th>Symbol</th><th>Meaning</th></tr>
+    <tr><td><div><div><img src="/healthy.svg" alt=""></div></div></td>
+    <td>Healthy</td></tr></table>"""
+    rendered = render_html(html, "https://docs.cloud.f5.com/docs-v2/example")
+    assert "| ![](asset://00000000) | Healthy |" in rendered.body
+
+
+def test_figure_caption_rule_preserves_distinct_heading_and_link() -> None:
+    html = """<h2><img src="/figure.png" alt="Figure: Deployment">Network overview</h2>
+    <h2><a href="/larger"><img src="/linked.png" alt="Figure: Status"></a>Figure: Status</h2>"""
+    rendered = render_html(html, "https://docs.cloud.f5.com/docs-v2/example")
+    assert "Network overview" in rendered.body
+    assert "https://docs.cloud.f5.com/larger" in rendered.body

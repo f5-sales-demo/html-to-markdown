@@ -95,11 +95,28 @@ class DeterministicConverter(MarkdownConverter):
     def convert_hN(self, n: int, el: Tag, text: str, parent_tags: set[str]) -> str:
         if "a" in parent_tags and "_inline" in parent_tags:
             return " " + text.strip() + " "
+        images = el.find_all("img")
+        if len(images) == 1 and "a" not in parent_tags and not el.find("a"):
+            image = images[0]
+            caption = image.get("alt")
+            if (
+                isinstance(caption, str)
+                and caption.startswith("Figure: ")
+                and el.get_text(" ", strip=True) == caption
+            ):
+                # The publisher wraps one figure and its duplicated caption in a heading.
+                figure = self.convert_img(image, "", parent_tags - {"_inline"})
+                return "\n\n" + figure.strip() + "\n\n"
         return str(cast(Any, super()).convert_hN(n, el, text, parent_tags))
 
     def convert_img(self, el: Tag, text: str, parent_tags: set[str]) -> str:
         if "a" in parent_tags:
             parent_tags = parent_tags - {"_inline"}
+        elif "td" in parent_tags or "th" in parent_tags:
+            cell = el.find_parent(["td", "th"])
+            # Image-only cells are used for legends, including icons with no alt text.
+            if isinstance(cell, Tag) and not cell.get_text(" ", strip=True):
+                parent_tags = parent_tags - {"_inline"}
         return str(cast(Any, super()).convert_img(el, text, parent_tags))
 
     def convert_details(self, el: Tag, text: str, parent_tags: set[str]) -> str:
