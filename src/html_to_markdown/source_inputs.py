@@ -170,7 +170,12 @@ def seal_source(capture: Path, review: Path, output: Path) -> dict[str, Any]:
 def verify_source(output: Path, digest: str) -> dict[str, Any]:
     receipt = read_source_metadata(output, digest)
     root = output / ".admission"
-    verified = verify_reviews(root / "capture", root / "review")
+    sealed_records = {
+        entry["record"]: entry["record_sha256"]
+        for entry in receipt["documents"]
+        if "record" in entry
+    }
+    verified = verify_reviews(root / "capture", root / "review", sealed_records=sealed_records)
     contexts: set[str] = set()
     if (
         verified["inventory_sha256"] != receipt["review_inventory_sha256"]

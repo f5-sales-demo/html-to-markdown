@@ -9,7 +9,7 @@ from copy import deepcopy
 import pytest
 
 from html_to_markdown import source_review_jobs as jobs
-from html_to_markdown.curation import json_bytes
+from html_to_markdown.curation import json_bytes, load_curation_policy
 from html_to_markdown.enrichment.analysis import sha
 
 
@@ -124,3 +124,39 @@ def test_failure_cannot_produce_an_accepted_receipt_or_repair_originals(
     with pytest.raises(ValueError, match="differs|changed"):
         jobs.verify_reviews(tmp_path, output)
     assert all((output / name).read_bytes() == data for name, data in original.items())
+
+
+def test_sealed_replay_uses_only_the_exact_receipt_bound_historical_policy(tmp_path, monkeypatch):
+    output = prepared(tmp_path, count=3)
+    historical = "858065850536674ffd98ac60d146fee1d6210ec6bd86d5490ff3f05be165cac7"
+    current = load_curation_policy().sha256
+    assert current != historical
+    sealed = {}
+    for i, policy in enumerate((historical, current, "b" * 64)):
+        name = f"documents/{i}.json"
+        path = output / name
+        saved = json.loads(path.read_bytes())
+        saved["binding"]["curation_policy_sha256"] = policy
+        path.write_bytes(json_bytes(saved))
+        sealed[name] = sha(path.read_bytes())
+
+    observed = {}
+
+    def replay(capture, scratch, path, phase, client):
+        assert phase == "replay" and client is None
+        saved = json.loads(path.read_bytes())
+        observed[saved["item"]["identity"]] = load_curation_policy().sha256
+        return saved
+
+    monkeypatch.setattr(jobs, "review_one", replay)
+    jobs.verify_reviews(tmp_path, output)
+    assert observed == {"0": current, "1": current, "2": current}
+    jobs.verify_reviews(tmp_path, output, sealed_records=sealed)
+    assert observed == {"0": historical, "1": current, "2": current}
+    assert load_curation_policy().sha256 == current
+
+    observed.clear()
+    sealed["documents/0.json"] = "f" * 64
+    with pytest.raises(ValueError, match="source admission decision changed"):
+        jobs.verify_reviews(tmp_path, output, sealed_records=sealed)
+    assert "0" not in observed
