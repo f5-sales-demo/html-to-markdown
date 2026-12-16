@@ -5,11 +5,14 @@ import threading
 import time
 from collections import Counter
 from copy import deepcopy
+from pathlib import Path
+from shutil import copyfile
 
 import pytest
 
 from html_to_markdown import source_review_jobs as jobs
-from html_to_markdown.curation import json_bytes, load_curation_policy
+from html_to_markdown.content_policy import load_content_policy
+from html_to_markdown.curation import historical_curation_replay, json_bytes, load_curation_policy
 from html_to_markdown.enrichment.analysis import sha
 
 
@@ -145,7 +148,9 @@ def test_sealed_replay_uses_only_the_exact_receipt_bound_historical_policy(tmp_p
     def replay(capture, scratch, path, phase, client):
         assert phase == "replay" and client is None
         saved = json.loads(path.read_bytes())
-        observed[saved["item"]["identity"]] = load_curation_policy().sha256
+        active = load_curation_policy().sha256
+        assert load_content_policy().topic_policy.sha256 == active
+        observed[saved["item"]["identity"]] = active
         return saved
 
     monkeypatch.setattr(jobs, "review_one", replay)
@@ -160,3 +165,22 @@ def test_sealed_replay_uses_only_the_exact_receipt_bound_historical_policy(tmp_p
     with pytest.raises(ValueError, match="source admission decision changed"):
         jobs.verify_reviews(tmp_path, output, sealed_records=sealed)
     assert "0" not in observed
+
+
+def test_historical_api_policy_cache_does_not_cross_replay_scope(tmp_path):
+    historical = "858065850536674ffd98ac60d146fee1d6210ec6bd86d5490ff3f05be165cac7"
+    current = load_curation_policy().sha256
+    policy = Path(load_content_policy.__code__.co_filename).with_name("content_policy.json")
+    catalog_name = json.loads(policy.read_bytes())["catalog"]["path"]
+    copyfile(policy.with_name(catalog_name), tmp_path / catalog_name)
+    cold_cache = tmp_path / "cold.json"
+    warm_cache = tmp_path / "warm.json"
+    copyfile(policy, cold_cache)
+    copyfile(policy, warm_cache)
+    live = load_content_policy(warm_cache)
+    with historical_curation_replay(historical):
+        assert load_content_policy(cold_cache).topic_policy.sha256 == historical
+        assert load_content_policy(warm_cache).topic_policy.sha256 == historical
+    assert load_content_policy(cold_cache).topic_policy.sha256 == current
+    assert load_content_policy(warm_cache) is live
+    assert live.topic_policy.sha256 == current
