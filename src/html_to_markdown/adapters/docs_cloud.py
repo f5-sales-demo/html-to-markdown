@@ -9,7 +9,8 @@ import zipfile
 from datetime import datetime
 from urllib.parse import urljoin, urlsplit
 
-from bs4 import BeautifulSoup, Tag
+from bs4 import BeautifulSoup, NavigableString, Tag
+from bs4.element import PreformattedString
 
 from html_to_markdown.errors import (
     AuthenticationWallError,
@@ -45,6 +46,30 @@ def _unwrap_publisher_heading_links(content: BeautifulSoup) -> None:
             and not heading.select_one("a[href]")
         ):
             anchor.unwrap()
+
+
+def _lift_leading_code_figures(content: BeautifulSoup) -> None:
+    """Keep a publisher figure before the literal code that follows it."""
+    for figure in content.select("details > pre > code > figure:first-child"):
+        code = figure.parent
+        if not isinstance(code, Tag):
+            continue
+        pre = code.parent
+        if not isinstance(pre, Tag) or pre.attrs or code.attrs or figure.attrs:
+            continue
+        if pre.find_all(recursive=False) != [code] or pre.get_text() != code.get_text():
+            continue
+        children = [
+            child for child in code.children if isinstance(child, Tag) or str(child).strip()
+        ]
+        if (
+            len(children) == 2
+            and children[0] is figure
+            and isinstance(children[1], NavigableString)
+            and not isinstance(children[1], PreformattedString)
+            and [node.name for node in figure.find_all(recursive=False)] == ["img", "figcaption"]
+        ):
+            pre.insert_before(figure.extract())
 
 
 class DocsCloudAdapter(SourceAdapter):
@@ -257,6 +282,7 @@ class DocsCloudAdapter(SourceAdapter):
             raise NavigationOnlyError(f"navigation-only page: {page.final_url}")
         candidate_links = [str(anchor["href"]) for anchor in clone.select("a[href]")]
         _unwrap_publisher_heading_links(clone)
+        _lift_leading_code_figures(clone)
         return ExtractedPage(
             metadata=self.normalize_metadata(page, str(clone)),
             html=str(clone),

@@ -61,6 +61,34 @@ def test_docs_extract_preserves_headings_wrapped_in_publisher_fragment_links() -
     assert rendered.body.count("Examples") == 1
 
 
+def test_docs_extract_keeps_a_leading_figure_before_literal_code() -> None:
+    url = "https://docs.f5.com/docs-v2/example"
+    page = FetchResult(
+        url=url,
+        final_url=url,
+        status_code=200,
+        html=(
+            "<main><details><summary>Rule example</summary>"
+            "<pre><code><figure><img src='/rule.png' alt='Rule diagram'>"
+            "<figcaption>Rule caption</figcaption></figure>"
+            "let rule = &quot;&lt;value&gt;&quot;;\n  run(rule);</code></pre>"
+            "<pre><code>let next = 2;</code></pre>"
+            "</details></main>"
+        ),
+    )
+
+    extracted = DocsCloudAdapter().extract(page)
+    rendered = render_html(extracted.html, url)
+
+    (asset,) = rendered.assets
+    assert asset.url == "https://docs.f5.com/rule.png"
+    assert rendered.body.count(asset.placeholder) == 1
+    assert rendered.body.index(asset.placeholder) < rendered.body.index("Rule caption")
+    assert rendered.body.index("Rule caption") < rendered.body.index('let rule = "<value>";')
+    assert "\n  run(rule);\n" in rendered.body
+    assert rendered.body.count("let next = 2;") == 1
+
+
 def test_docs_navigation_only_and_soft_404() -> None:
     adapter = DocsCloudAdapter()
     nav = fetched("docs_navigation.html", "https://docs.cloud.f5.com/docs-v2/a")
