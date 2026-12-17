@@ -261,6 +261,41 @@ def test_media_requires_exact_review_and_changed_bytes_omit(tmp_path: Path) -> N
     assert not media.exists()
 
 
+@pytest.mark.parametrize(
+    ("body", "requires_video_review"),
+    [
+        (
+            "[Video walkthrough](https://www.youtube.com/watch?v=example) and "
+            "[another walkthrough](https://youtu.be/example).",
+            False,
+        ),
+        (
+            "[Walkthrough](https://youtu.be/example) and [repeat](https://youtu.be/example).",
+            False,
+        ),
+        ("![Remote media](https://www.youtube.com/example)", True),
+        ('<video src="https://example.com/walkthrough.mp4"></video>', True),
+        ('<iframe src="https://www.youtube.com/embed/example"></iframe>', True),
+        (
+            "[Video walkthrough](https://youtu.be/example)\n\n"
+            '<embed src="https://example.com/walkthrough.mp4">',
+            True,
+        ),
+        (
+            "[Video walkthrough](https://youtu.be/example)\n\n```\nhttps://youtu.be/example\n```",
+            True,
+        ),
+        ("[Unverified domain](https://notyoutube.com/example)", True),
+        ("[Unverified path](https://example.com/youtube.com)", True),
+    ],
+)
+def test_video_media_requires_more_than_an_outbound_link(
+    tmp_path: Path, body: str, requires_video_review: bool
+) -> None:
+    inventory = media_inventory(tmp_path / "index.md", body)
+    assert any(item["kind"] == "video" for item in inventory) is requires_video_review
+
+
 def test_remote_video_is_not_qualified_by_still_image(tmp_path: Path) -> None:
     body = '# fleet\n\n<iframe src="https://www.youtube.com/embed/example"></iframe>\n'
     path = document(tmp_path, "video", body)

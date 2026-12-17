@@ -16,6 +16,7 @@ import hashlib
 import html
 import json
 import re
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -608,6 +609,34 @@ def corpus_digest(output: Path) -> str:
     return digest(json_bytes(entries))
 
 
+_VIDEO_TAG = re.compile(r"<(?:iframe|video|embed)\b", re.I)
+_VIDEO_DOMAIN = re.compile(r"youtube\.com|youtu\.be|vimeo\.com", re.I)
+_VIDEO_LINK = re.compile(
+    r"https?://(?:[a-z0-9-]+\.)*(?:youtube\.com|youtu\.be|vimeo\.com)(?=[/?#]|$)", re.I
+)
+
+
+def _has_unverifiable_video(body: str) -> bool:
+    if _VIDEO_TAG.search(body):
+        return True
+    if not _VIDEO_DOMAIN.search(body):
+        return False
+    links: Counter[str] = Counter()
+    for token in MarkdownIt("commonmark", {"html": True}).enable("table").parse(body):
+        for child in token.children or []:
+            href = child.attrGet("href")
+            if child.type == "link_open" and isinstance(href, str) and _VIDEO_LINK.match(href):
+                links[href] += 1
+
+    # A parsed hyperlink only accounts for its exact destination in the source.
+    # Additional occurrences, image destinations and unparsed markup stay guarded.
+    remaining = body
+    for href, count in links.items():
+        if body.count(href) == count:
+            remaining = remaining.replace(href, "")
+    return bool(_VIDEO_DOMAIN.search(remaining))
+
+
 def media_inventory(
     path: Path, body: str, virtual: dict[Path, bytes] | None = None
 ) -> list[dict[str, Any]]:
@@ -631,7 +660,7 @@ def media_inventory(
                 "kind": "local" if local else "remote",
             }
         )
-    if re.search(r"<(?:iframe|video|embed)\b|(?:youtube\.com|youtu\.be|vimeo\.com)", body, re.I):
+    if _has_unverifiable_video(body):
         result.append({"reference": "embedded-video", "sha256": None, "kind": "video"})
     return result
 
