@@ -62,6 +62,7 @@ class VesctlResult:
     body: str
     findings: list[dict[str, Any]]
     omit: bool = False
+    reviewed_removed_media: frozenset[str] = frozenset()
 
 
 class VesctlFilter:

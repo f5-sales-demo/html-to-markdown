@@ -16,9 +16,11 @@ from html_to_markdown.curation import (
     json_bytes,
     load_curation_policy,
 )
+from html_to_markdown.legacy_curation import LegacyFilter
 from html_to_markdown.models import PageMetadata
 from html_to_markdown.render import serialize_document, split_document
 from html_to_markdown.state import StateStore
+from html_to_markdown.vesctl_curation import VesctlFilter
 
 BASE = "https://docs.cloud.f5.com/docs-v2/platform/how-to/"
 
@@ -230,6 +232,135 @@ def test_confirmed_image_reference_removes_entire_page(tmp_path: Path) -> None:
     (path.parent / "assets/commands.png").write_bytes(image)
     assert curate_topics(tmp_path, policy=policy)["counts"]["remove"] == 1
     assert not path.exists() and not (path.parent / "assets/commands.png").exists()
+
+
+@pytest.mark.parametrize(
+    "variant", ["reviewed", "global", "stale", "retained", "authored", "unbound"]
+)
+def test_exact_reviewed_media_removal_precedes_dependency_closure(
+    tmp_path: Path, variant: str
+) -> None:
+    raw = copy.deepcopy(load_curation_policy().raw)
+    legacy = next(topic for topic in raw["topics"] if topic["id"] == "legacy-retired")
+    vesctl = next(topic for topic in raw["topics"] if topic["id"] == "vesctl-retired")
+    name = "scoped-media-removal"
+    url = BASE + name
+    kept = "# Guide\n\nRetain the current network procedure.\n"
+    before = kept + "\n![Retired diagram](assets/diagram.png)\n"
+    if variant == "authored":
+        before += "\nvesctl is documented here.\n"
+    path = document(tmp_path, name, before)
+    document(tmp_path, "inbound-link", f"# Related guide\n\nSee [the guide]({url}).\n")
+    assets = path.parent / "assets"
+    assets.mkdir()
+    image = assets / "diagram.png"
+    image.write_bytes(b"simulated retired screenshot")
+    metadata, original = split_document(path.read_text())
+    preview_body = original if variant == "retained" else kept
+    proof = {"renewal_binding_sha256": "a" * 64, "renewal_validation_sha256": "b" * 64}
+    legacy_row: dict[str, Any] = {
+        "url": url,
+        "disposition": "keep",
+        "input_sha256": digest(original.encode()),
+        "source_sha256": LegacyFilter.source_digest(metadata, original),
+        "output_sha256": digest(preview_body.encode()),
+        **proof,
+    }
+    if variant != "retained":
+        legacy_row["block_removals"] = [
+            {"location": block.location, "sha256": block.sha256}
+            for block in blocks(original)
+            if block.kind == "paragraph" and "Retain the" not in block.text
+        ]
+    legacy["documents"].append(legacy_row)
+    vesctl["documents"].append(
+        {
+            "url": url,
+            "disposition": "keep",
+            "input_sha256": digest(preview_body.encode()),
+            "output_sha256": digest(preview_body.encode()),
+            "source_sha256": VesctlFilter.source_digest(metadata, preview_body),
+            **(proof if variant != "unbound" else {}),
+        }
+    )
+    removal: dict[str, Any] = {"sha256": digest(image.read_bytes()), "disposition": "remove"}
+    if variant != "global":
+        removal["documents"] = [url]
+    vesctl["media"].append(removal)
+    if variant == "stale":
+        path.write_text(
+            serialize_document(
+                PageMetadata.model_validate(metadata), original + "\nChanged step.\n"
+            )
+        )
+    policy = CurationPolicy(raw, digest(json_bytes(raw)))
+
+    audit = curate_topics(tmp_path, policy=policy)
+    if variant == "reviewed":
+        assert audit["counts"]["keep"] == 2
+        assert split_document(path.read_text())[1] == kept
+        assert not image.exists()
+    else:
+        assert audit["counts"]["remove"] == 1
+        assert audit["counts"]["omit"] == 1
+        assert not path.exists()
+
+
+def test_reviewed_appstack_media_removal_is_checked_before_publication(tmp_path: Path) -> None:
+    """Use one exact independent approval across the staged removal and early guards."""
+    raw = copy.deepcopy(load_curation_policy().raw)
+    topics = {topic["id"]: topic for topic in raw["topics"]}
+    name = "reviewed-media-order"
+    url = BASE + name
+    kept = "# Guide\n\nRetain the current network procedure.\n"
+    path = document(tmp_path, name, kept + "\n![Retired diagram](assets/diagram.png)\n")
+    image = path.parent / "assets/diagram.png"
+    image.parent.mkdir()
+    image.write_bytes(b"simulated retired screenshot")
+    dependent = document(tmp_path, "inbound", f"# Related guide\n\nSee [the guide]({url}).\n")
+    meta, original = split_document(path.read_text())
+    expected_hash, source_hash = digest(kept.encode()), digest(original.encode())
+    shared = {
+        "url": url,
+        "disposition": "keep",
+        "renewal_binding_sha256": "c" * 64,
+        "renewal_validation_sha256": "d" * 64,
+        "input_sha256": source_hash,
+        "output_sha256": source_hash,
+        "reason": "independently_validated_current_source",
+    }
+    topics["legacy-retired"]["documents"].append(
+        {**shared, "source_sha256": LegacyFilter.source_digest(meta, original)}
+    )
+    topics["smsv2-current"]["documents"].append({**shared, "media_review_required": True})
+    diagram = blocks(original)[-1]
+    topics["appstack-retired"]["documents"].append(
+        {
+            **shared,
+            "output_sha256": expected_hash,
+            "review_index": 1,
+            "block_removals": [{"location": diagram.location, "sha256": diagram.sha256}],
+        }
+    )
+    topics["vesctl-retired"]["documents"].append(
+        {
+            **shared,
+            "input_sha256": expected_hash,
+            "output_sha256": expected_hash,
+            "source_sha256": VesctlFilter.source_digest(meta, kept),
+        }
+    )
+    for topic in topics.values():
+        topic["media"].append(
+            {"sha256": digest(image.read_bytes()), "disposition": "remove", "documents": [url]}
+        )
+    policy = CurationPolicy(raw, digest(json_bytes(raw)))
+
+    audit = curate_topics(tmp_path, policy=policy)
+    assert audit["counts"]["keep"] == 2
+    assert split_document(path.read_text())[1] == kept
+    assert dependent.exists()
+    assert not image.exists()
 
 
 def test_unknown_dependency_is_checked_before_appstack_removal(tmp_path: Path) -> None:
