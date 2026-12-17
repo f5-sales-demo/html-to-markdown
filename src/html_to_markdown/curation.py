@@ -755,6 +755,56 @@ def _reviewed_prior_topics(metadata: dict[str, Any], body: str, policy: Curation
     return current
 
 
+def _is_reviewed_media_removal(review: dict[str, Any], url: str, approved: frozenset[str]) -> bool:
+    return (
+        review.get("disposition") == "remove"
+        and review["sha256"] in approved
+        and {canonical(value) for value in review.get("documents", [])} == {canonical(url)}
+    )
+
+
+def _reviewed_retired_media_removal(
+    original: tuple[Path, dict[str, Any], str],
+    result: VesctlResult,
+    policy: CurationPolicy,
+    revoked: list[dict[str, Any]],
+) -> bool:
+    """Recognize an exact earlier review that already removed the revoked assets."""
+    legacy, vesctl = policy.legacy, policy.vesctl
+    if (
+        legacy is None
+        or vesctl is None
+        or result.omit
+        or result.findings != [{"reason": "reviewed_current_output"}]
+    ):
+        return False
+    path, metadata, body = original
+    url = str(metadata["url"])
+    earlier = legacy.decisions.get(legacy.canonical(url), {})
+    current = vesctl.decisions.get(vesctl.canonical(url), {})
+    proof_keys = ("renewal_binding_sha256", "renewal_validation_sha256")
+    if any(not earlier.get(key) or earlier[key] != current.get(key) for key in proof_keys):
+        return False
+    if (
+        earlier["disposition"] != "keep"
+        or current["disposition"] != "keep"
+        or earlier["input_sha256"] != digest(body.encode())
+        or earlier.get("source_sha256") != legacy.source_digest(metadata, body)
+        or current["output_sha256"] != digest(result.body.encode())
+    ):
+        return False
+    removed = frozenset(row["sha256"] for row in revoked)
+    if not all(_is_reviewed_media_removal(row, url, removed) for row in revoked):
+        return False
+    if any(
+        row["sha256"] in removed and row.get("disposition") == "remove" and "documents" not in row
+        for topic in policy.topics
+        for row in topic["media"]
+    ):
+        return False
+    return removed.isdisjoint(item["sha256"] for item in media_inventory(path, result.body))
+
+
 # Authored identities, local paths and state evidence form one closure transaction.
 # pylint: disable-next=too-many-locals,too-many-branches
 def retirement_preflight(
@@ -783,23 +833,36 @@ def retirement_preflight(
     matches: set[Path] = set()
     results: dict[Path, VesctlResult] = {}
     identities: dict[Path, set[str]] = {}
-    for path, metadata, body in originals:
+    for original in originals:
+        path, metadata, body = original
         identities[path] = {
             canonical(str(metadata["url"])),
             canonical(str(metadata.get("canonical_url") or metadata["url"])),
         }
-        if engine.original_match(metadata, body) or any(
-            policy.media_review(
-                "vesctl-retired", item["sha256"] or "", str(metadata["url"]), path
+        original_match = engine.original_match(metadata, body)
+        revoked = [
+            review
+            for item in ([] if original_match else media_inventory(path, body))
+            if (
+                review := policy.media_review(
+                    "vesctl-retired", item["sha256"] or "", str(metadata["url"]), path
+                )
             ).get("disposition")
             == "remove"
-            for item in media_inventory(path, body)
-        ):
-            matches.add(path)
+        ]
         prior = _reviewed_prior_topics(metadata, body, policy)
         result = engine.transform(prior, str(metadata["url"]), metadata=metadata)
-        if path in matches:
+        if original_match or (
+            revoked and not _reviewed_retired_media_removal(original, result, policy, revoked)
+        ):
+            matches.add(path)
             result = VesctlResult(body, [{"reason": "original_document_reference"}], omit=True)
+        elif revoked:
+            result = VesctlResult(
+                result.body,
+                result.findings,
+                reviewed_removed_media=frozenset(row["sha256"] for row in revoked),
+            )
         decision = engine.decisions.get(engine.canonical(str(metadata["url"])))
         if decision and "reviewed_media" in decision and not result.omit:
             reviewed = {item["reference"]: item["sha256"] for item in decision["reviewed_media"]}
@@ -1034,6 +1097,11 @@ def curate_topics(
             "stages": [],
         }
         retained = body
+        pending_media_removals = (
+            retirement_plans[path].reviewed_removed_media
+            if path in retirement_plans
+            else frozenset()
+        )
         if path in legacy_plans:
             legacy_result = legacy_plans[path]
             retained = legacy_result.body
@@ -1055,10 +1123,15 @@ def curate_topics(
                 active.legacy
                 and finding["disposition"] == "keep"
                 and any(
-                    active.media_review(
-                        "legacy-retired", item["sha256"] or "", str(metadata["url"]), path
+                    (
+                        review := active.media_review(
+                            "legacy-retired", item["sha256"] or "", str(metadata["url"]), path
+                        )
                     ).get("disposition")
                     == "remove"
+                    and not _is_reviewed_media_removal(
+                        review, str(metadata["url"]), pending_media_removals
+                    )
                     for item in inventory(path, retained)
                 )
             ):
@@ -1121,7 +1194,9 @@ def curate_topics(
                 else []
             ):
                 review = active.media_review("smsv2-current", media["sha256"] or "", url, path)
-                if review is None or review.get("disposition") != "keep":
+                if review.get("disposition") != "keep" and not _is_reviewed_media_removal(
+                    review, url, pending_media_removals
+                ):
                     finding["disposition"] = "omit"
                     finding["findings"].append("unreviewed_changed_or_removed_media")
         finding["stages"].append(
@@ -1164,6 +1239,15 @@ def curate_topics(
                     else None,
                 }
             )
+        if (
+            finding["disposition"] == "keep"
+            and pending_media_removals
+            and any(
+                item["sha256"] in pending_media_removals for item in media_inventory(path, retained)
+            )
+        ):
+            finding["disposition"] = "omit"
+            finding["findings"].append("retired_media_remains")
         if active.vesctl is not None:
             vesctl_before = digest(retained.encode())
             if original_match or active.vesctl.excludes(url):
