@@ -625,7 +625,7 @@ def _has_unverifiable_video(body: str) -> bool:
     for token in MarkdownIt("commonmark", {"html": True}).enable("table").parse(body):
         for child in token.children or []:
             href = child.attrGet("href")
-            if child.type == "link_open" and href and _VIDEO_LINK.match(href):
+            if child.type == "link_open" and isinstance(href, str) and _VIDEO_LINK.match(href):
                 links[href] += 1
 
     # A parsed hyperlink only accounts for its exact destination in the source.
