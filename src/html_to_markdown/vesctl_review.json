@@ -602,9 +602,7 @@
         "canonical_url": "https://docs.cloud.f5.com/docs-v2/platform/how-to/volt-automation/vesctl",
         "status": 200
       },
-      "aliases": [
-        "https://docs.cloud.f5.com/docs-v2/docs/how-to/volterra-automation-tools/vesctl"
-      ],
+      "aliases": ["https://docs.cloud.f5.com/docs-v2/docs/how-to/volterra-automation-tools/vesctl"],
       "disposition": "remove",
       "document": "content/docs-cloud-f5-com/platform/how-to/volt-automation/vesctl/index.md",
       "fresh_source": {
@@ -795,9 +793,7 @@
       "url": "https://www.f5.com/solutions/web-app-and-api-protection"
     },
     {
-      "aliases": [
-        "https://docs.cloud.f5.com/docs-v2/docs/how-to/secret-mgmt/app-secrets-using-wingman"
-      ],
+      "aliases": ["https://docs.cloud.f5.com/docs-v2/docs/how-to/secret-mgmt/app-secrets-using-wingman"],
       "disposition": "remove",
       "fresh_source": {
         "canonical_url": "https://docs.cloud.f5.com/docs-v2/multi-cloud-network-connect/how-tos/secret-mgmt/pp-secrets-using-wingman",
@@ -815,9 +811,7 @@
       "url": "https://docs.cloud.f5.com/docs-v2/multi-cloud-network-connect/how-tos/secret-mgmt/pp-secrets-using-wingman"
     },
     {
-      "aliases": [
-        "https://docs.cloud.f5.com/docs-v2/docs/reference/wingman-api-ref"
-      ],
+      "aliases": ["https://docs.cloud.f5.com/docs-v2/docs/reference/wingman-api-ref"],
       "disposition": "keep",
       "fresh_source": {
         "canonical_url": "https://docs.cloud.f5.com/docs-v2/platform/reference/wingman-api-reference",
@@ -987,16 +981,12 @@
       "url": "https://docs.cloud.f5.com/docs-v2/observability/how-tos/synthetic-monitoring/adv-http-syn-mon"
     },
     {
-      "accepted_output_sha256": [
-        "b843e2bf3c04c26d2a81145774a204995abd0aaa5d7c34ffc9344172828f4b56"
-      ],
+      "accepted_output_sha256": ["b843e2bf3c04c26d2a81145774a204995abd0aaa5d7c34ffc9344172828f4b56"],
       "block_removals": [
         {
           "location": "## Resolution/Answer@1:paragraph:21",
           "sha256": "d60d4a70f9f4cd6984e7429766fa7e411b98c58301cd9c3a5730077612857d81",
-          "unlink_reference_sha256": [
-            "d6d6cb3e3142467180e4911d69d2460b86b6e4978c8732c41bf036808ae5ea8f"
-          ]
+          "unlink_reference_sha256": ["d6d6cb3e3142467180e4911d69d2460b86b6e4978c8732c41bf036808ae5ea8f"]
         }
       ],
       "disposition": "keep",
@@ -1010,9 +1000,7 @@
       "url": "https://my.f5.com/manage/s/article/K000147794"
     },
     {
-      "accepted_output_sha256": [
-        "ec55d8b666e1f5bd063e4c7514f3193099ae0f2e66b3f5f85ccf9b3de34bf477"
-      ],
+      "accepted_output_sha256": ["ec55d8b666e1f5bd063e4c7514f3193099ae0f2e66b3f5f85ccf9b3de34bf477"],
       "block_removals": [],
       "disposition": "keep",
       "input_sha256": "ec55d8b666e1f5bd063e4c7514f3193099ae0f2e66b3f5f85ccf9b3de34bf477",
@@ -1023,9 +1011,7 @@
       "url": "https://docs.cloud.f5.com/docs-v2/multi-cloud-network-connect/reference/ce-site-size-ref"
     },
     {
-      "accepted_output_sha256": [
-        "fdedb0c9d5c6db525dfa44ff90fa07e6ef4e86b3a3e9fa4a8cdf507dee925782"
-      ],
+      "accepted_output_sha256": ["fdedb0c9d5c6db525dfa44ff90fa07e6ef4e86b3a3e9fa4a8cdf507dee925782"],
       "disposition": "keep",
       "input_sha256": "26ad6268a6d34bc489a854c155590e203303fc6d657bc35175d614a9eebf47e2",
       "output_sha256": "fdedb0c9d5c6db525dfa44ff90fa07e6ef4e86b3a3e9fa4a8cdf507dee925782",
