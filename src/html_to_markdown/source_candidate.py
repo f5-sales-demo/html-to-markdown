@@ -187,14 +187,18 @@ def render_source_proposal(
         files[relative] = raw
         before = "assets/" + Path(original["path"]).name
         after = "assets/" + digest + extension
-        media_references.append((before, after))
-        if original["url"] in used_publisher_urls:
-            media_references.append((original["url"], after))
+        media_references.extend(((before, after), (original["url"], after)))
         media_locations[digest] = original["sha256"]
         media.append({**original, "path": relative, "sha256": digest})
     body = rewrite_media_references(
         body,
-        media_destination_map(media_references),
+        media_destination_map(
+            [
+                (reference, destination)
+                for reference, destination in media_references
+                if reference not in publisher_urls or reference in used_publisher_urls
+            ]
+        ),
         {"assets/" + Path(entry["path"]).name for entry in media},
     )
     article = serialize_document(PageMetadata.model_validate(metadata), body).encode()
