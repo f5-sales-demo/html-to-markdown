@@ -18,7 +18,11 @@ from .media_encoding import current_review_encoding, verify_native_frame
 from .models import PageMetadata
 from .render import serialize_document, split_document
 from .source_inline_media_values import execution_proposal
-from .source_media_references import media_destination_map, rewrite_media_references
+from .source_media_references import (
+    media_destination_map,
+    media_reference_spans,
+    rewrite_media_references,
+)
 from .source_ocr_edits import compile_text
 from .source_review import (
     FindingDecision,
@@ -153,6 +157,12 @@ def render_source_proposal(
     media_locations = {}
     media_references: list[tuple[str, str]] = []
     item = saved["item"]
+    publisher_urls = {asset["url"] for asset in item["media"]}
+    used_publisher_urls = {
+        reference
+        for _, _, reference in media_reference_spans(body, publisher_urls)
+        if reference in publisher_urls
+    }
     for original in item["media"]:
         raw = (capture / original["path"]).read_bytes()
         if original["sha256"] in changes:
@@ -178,6 +188,8 @@ def render_source_proposal(
         before = "assets/" + Path(original["path"]).name
         after = "assets/" + digest + extension
         media_references.append((before, after))
+        if original["url"] in used_publisher_urls:
+            media_references.append((original["url"], after))
         media_locations[digest] = original["sha256"]
         media.append({**original, "path": relative, "sha256": digest})
     body = rewrite_media_references(

@@ -49,3 +49,27 @@ def test_repeated_source_placements_cannot_select_conflicting_destinations() -> 
     }
     with pytest.raises(ValueError, match="conflicting source media destinations"):
         media_destination_map([("assets/a", "assets/b"), ("assets/a", "assets/c")])
+
+
+def test_exact_captured_publisher_references_use_emitted_asset():
+    original = "https://publisher.example/media/screenshot.png"
+    edited = "assets/processed.png"
+    body = (
+        f"![Captured]({original})\n"
+        f'<img src="{original}" alt="Repeat">\n'
+        f"[Ordinary link]({original})\n"
+        f"![Different]({original}?other=true)\n"
+        f"`![Literal]({original})`\n"
+        f"<!-- ![Comment]({original}) -->\n"
+    )
+    expected = body.replace(f"![Captured]({original})", f"![Captured]({edited})")
+    expected = expected.replace(f'<img src="{original}"', f'<img src="{edited}"')
+    assert rewrite_media_references(body, {original: edited}, {edited}) == expected
+
+
+def test_captured_publisher_reference_requires_emitted_asset():
+    original = "https://publisher.example/media/screenshot.png"
+    with pytest.raises(ValueError, match="unavailable local media references"):
+        rewrite_media_references(
+            f"![Captured]({original})", {original: "assets/missing.png"}, set()
+        )
