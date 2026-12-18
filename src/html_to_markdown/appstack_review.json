@@ -50,7 +50,7 @@
       "replacements": [
         {
           "destination": "F5 Distributed Cloud Services (F5 XC) can integrate with existing Kubernetes (K8s) clusters. This article explores two ways to expose those clusters through F5 XC.\n",
-          "source": "F5 Distributed Cloud Services (F5 XC) can both integrate with your existing Kubernetes (K8s) clusters *and/or* host a K8s workload itself. Within these distinctions, we have multiple architecture options. This article explores four major architectures in ascending order of sophistication and advantages.\n"
+          "source": "F5 Distributed Cloud Services (F5 XC) can both integrate with your existing Kubernetes (K8s) clusters\u00a0*and/or* host a\u00a0K8s workload itself. Within these distinctions, we have multiple architecture options. This article explores four major architectures in ascending order of sophistication and advantages.\n"
         },
         {
           "destination": "",
@@ -62,11 +62,11 @@
         },
         {
           "destination": "As K8s continues to grow, there are several ways to integrate existing clusters with F5 XC.\n",
-          "source": "As K8s continues to grow, options for how we run K8s and integrate with existing K8s platforms continue to grow. F5 XC can both integrate with your existing K8s clusters *and/or* run a managed K8s platform itself. Multiple architectures exist within these offerings too, so I was thoroughly confused when I first heard about these possibilities.\n"
+          "source": "As K8s continues to grow, options for how we run K8s and integrate with existing K8s platforms continue to grow. F5 XC can both integrate with your existing K8s clusters\u00a0*and/or*\u00a0run a managed K8s platform itself.\u00a0Multiple architectures exist within these offerings too, so I was thoroughly confused when I first heard about these possibilities.\n"
         },
         {
           "destination": "",
-          "source": "A colleague recently laid it out for me in a conversation:\n\n> *“Consider this: XC can either **integrate** with your K8s platform, **run inside** your K8s platform, **host virtual K8s** (Namespace-aaS), or run a **K8s platform** in your environment.”*\n> I replied, \"*That’s great. Now I have a mental model for differentiating between architecture options.\"*\n\nThis article will overview these architectures and provide 101-level context: when, how, and why would you implement these options?\n\n![k8s-arch-options.png](assets/608bb43e3a609ed32d07daf774a234ebcec77f3b6f5419856668600f485fca06.png)\n\n"
+          "source": "A colleague recently laid it out for me in a conversation:\n\n> *\u201cConsider this: XC can either\u00a0**integrate** with your K8s platform,\u00a0**run inside**\u00a0your K8s platform, **host virtual K8s**\u00a0(Namespace-aaS), or run a **K8s platform**\u00a0in your environment.\u201d*\n> I replied, \"*That\u2019s great. Now I have a mental model for differentiating between architecture options.\"*\n\nThis article will overview these architectures and provide 101-level context: when, how, and why would you implement these options?\n\n![k8s-arch-options.png](assets/608bb43e3a609ed32d07daf774a234ebcec77f3b6f5419856668600f485fca06.png)\n\n"
         },
         {
           "destination": "XC Nodes",
@@ -78,7 +78,7 @@
         },
         {
           "destination": "A site deployed into a K8s cluster supports Mesh functionality. In this architecture, XC acts as a K8s ingress controller with built-in application security. It also enables Mesh features, such as publishing services between sites.\n",
-          "source": "A site deployed into a K8s cluster will only support Mesh functionality and does not support AppStack functionality (i.e., you cannot run a cluster within your cluster). In this architecture, XC acts as a K8s ingress controller with built-in application security. It also enables Mesh features, such as publishing of other sites’ services on this site, and publishing of this site’s discovered services on other sites.\n"
+          "source": "A site deployed into a K8s cluster will only support Mesh functionality and does not support AppStack functionality (i.e., you cannot run a cluster within your cluster). In this architecture, XC acts as a K8s ingress controller with built-in application security. It also enables Mesh features, such as publishing of other sites\u2019 services on this site, and publishing of this site\u2019s discovered services on other sites.\n"
         },
         {
           "destination": "This applies to both architectures below.",
@@ -86,7 +86,7 @@
         },
         {
           "destination": "F5 XC can help secure services in existing Kubernetes clusters through an external load balancer or a site running inside the cluster.\n",
-          "source": "As K8s continues to expand, management solutions of your clusters make it possible to secure your K8s services, whether they are managed by XC or exist in disparate clusters. With F5 XC as a global platform consumed as a service—not a discreet installation managed by you—the available architectures here are unique and therefore can accommodate the diverse (and changing!) ways we see K8s run today.\n"
+          "source": "As K8s continues to expand, management solutions of your clusters make it possible to secure your K8s services, whether they are managed by XC or exist in disparate clusters. With F5 XC as a global platform consumed as a service\u2014not a discreet installation managed by you\u2014the available architectures here are unique and therefore can accommodate the diverse (and changing!) ways we see K8s run today.\n"
         }
       ],
       "review_index": 2,
@@ -195,15 +195,15 @@
         },
         {
           "destination": "The Customer Edge (CE) deployment provides eCommerce capabilities and online promotions with a focus on response time and security.\n",
-          "source": "The CE deployment of the online .com site provides typical eCommerce capabilities and is augmented with modern online promotion features. The key requirements for a quick response time for time- and latency-sensitive online promotions, similar to Amazon’s Lighting Deals, as well as high security for both in-branch and online eCommerce operations.\n"
+          "source": "The CE deployment of the online .com site provides typical eCommerce capabilities and is augmented with modern online promotion features. The key requirements for a quick response time for time- and latency-sensitive online promotions, similar to Amazon\u2019s Lighting Deals, as well as high security for both in-branch and online eCommerce operations.\n"
         },
         {
           "destination": "The modules below describe the CE and Regional Edge parts of this architecture.\n",
-          "source": "The modules below lay out a framework for connecting and managing distributed app services for this scenario, with a focus on the three core use cases.\n"
+          "source": "The modules below lay out a framework for connecting and managing\u00a0distributed app services for this scenario, with a focus on the three core use cases.\n"
         },
         {
           "destination": "A WooCommerce application deployed on a CE can serve online shoppers and use High Availability with multiple Availability Zones or virtual sites across cloud providers.\n",
-          "source": "Using F5 Distributed Cloud Multi-Cloud Networking (MCN) and TCP Load Balancer to securely connect and synchronize branch databases with the central inventory and order databases deployed in the public cloud on the Customer Edge (CE). By using the TCP Load Balancer, the retail branch inventory and order data is always synchronized and up-to-date.  Furthermore, a slightly modified version of the WooCommerce app deployed in a CE can serve as the main eCommerce application for online shoppers and could be further enhanced by using High Availability configuration with multiple Availability Zones and/or virtual sites across multiple cloud providers.\n"
+          "source": "Using F5 Distributed Cloud Multi-Cloud Networking (MCN) and TCP Load Balancer to securely connect and synchronize branch databases with the central inventory and order databases deployed in the public cloud on the Customer Edge (CE). By using the TCP Load Balancer, the retail branch inventory and order data is always synchronized and up-to-date. \u00a0Furthermore, a slightly modified version of the WooCommerce app deployed in a CE can serve as the main eCommerce application for online shoppers and could be\u00a0further enhanced by using High Availability configuration with multiple Availability Zones and/or virtual sites across multiple cloud providers.\n"
         },
         {
           "destination": "The modules describe multi-cloud networking, an eCommerce site, and low-latency promotional services.\n",
@@ -230,7 +230,7 @@
       "replacements": [
         {
           "destination": "This article focuses on the first three Customer Edge deployment options; Kubernetes attachment has different steps.\n",
-          "source": "In this article, we will focus on the first 3 options, and leave the Kubernetes attachment for another day, as it is a little different from the other 3.  If you’re familiar with F5 Distributed Cloud, you may also know that the CEs have two personas, one if which is Mesh for the use cases I mentioned above, and the other is AppStack, which is turning the CE into its own k8s cluster that you can bring workloads to.  We will not be focusing on AppStack in this article.\n"
+          "source": "In this article, we will focus on the first 3 options, and leave the Kubernetes attachment for another day, as it is a little different from the other 3.\u00a0 If you\u2019re familiar with F5 Distributed Cloud, you may also know that the CEs have two\u00a0personas,\u00a0one if which is Mesh for the use cases I mentioned above, and the other is AppStack, which is turning the CE into its own k8s cluster that you can bring workloads to.\u00a0 We will not be focusing on AppStack in this article.\n"
         }
       ],
       "review_index": 9,
@@ -403,7 +403,7 @@
       "reason": "Reviewed independent content",
       "replacements": [
         {
-          "destination": "[Mesh Services](https://docs.cloud.f5.com/docs-v2/services/mesh) · [Observability](https://docs.cloud.f5.com/docs-v2/observability/services/observability) · [NGINX](https://docs.cloud.f5.com/docs-v2/services/nginx) · [BIG-IP Utilities](https://docs.cloud.f5.com/docs-v2/bigip-utilities/services)\n",
+          "destination": "[Mesh Services](https://docs.cloud.f5.com/docs-v2/services/mesh) \u00b7 [Observability](https://docs.cloud.f5.com/docs-v2/observability/services/observability) \u00b7 [NGINX](https://docs.cloud.f5.com/docs-v2/services/nginx) \u00b7 [BIG-IP Utilities](https://docs.cloud.f5.com/docs-v2/bigip-utilities/services)\n",
           "source": "[Mesh Services](https://docs.cloud.f5.com/docs-v2/services/mesh)[App Stack Services](https://docs.cloud.f5.com/docs-v2/platform/services/app-stack)[Observability](https://docs.cloud.f5.com/docs-v2/observability/services/observability)[NGINX](https://docs.cloud.f5.com/docs-v2/services/nginx)[BIG-IP Utilities](https://docs.cloud.f5.com/docs-v2/bigip-utilities/services)\n"
         }
       ],
@@ -419,7 +419,7 @@
       "replacements": [
         {
           "destination": "",
-          "source": " There is no need to create a Service Discovery object if the service is deployed using F5® Distributed Cloud App Stack Site (vK8s)."
+          "source": " There is no need to create a Service Discovery object if the service is deployed using F5\u00ae Distributed Cloud App Stack Site (vK8s)."
         }
       ],
       "review_index": 24,
@@ -566,22 +566,41 @@
       "url": "https://docs.cloud.f5.com/docs-v2/multi-cloud-network-connect/integrations/integrating-cloud-mesh-with-ocp"
     },
     {
-      "block_removals": [],
-      "disposition": "keep",
-      "input_sha256": "ef7325edfbfa712f6fbdcbc15d2fde7f27e8a777c2ebc9c0da7b03b22ee83a08",
-      "output_sha256": "1e6ea81a6fabe8f5dd08b2a3f7ddb20488bfb09cbf5eba74050b54b39733dffc",
-      "reason": "Reviewed independent content",
-      "replacements": [
+      "accepted_output_sha256": ["ec55d8b666e1f5bd063e4c7514f3193099ae0f2e66b3f5f85ccf9b3de34bf477"],
+      "block_removals": [
         {
-          "destination": "> **Notice:** Effective July 1, 2025, F5 announced the End-of-Sale (EoS) of small Customer Edge (CE) nodes (with up to 4 vCPUs and 16 GB memory) for Mesh deployments on F5 Distributed Cloud Services.\n",
-          "source": "> **Notice:** Effective July 1, 2025, F5 announced the End-of-Sale (EoS) of small Customer Edge (CE) nodes (with up to 4 vCPUs and 16 GB memory) for both Mesh and App Stack deployments on F5 Distributed Cloud Services.\n"
+          "location": "# Customer Edge Site Sizing Reference@1/## Customer Edge Site resource requirements@1:paragraph:18",
+          "prose_span": {
+            "end": 154,
+            "sha256": "ba74865d618b63ac7cda251f431c2369139ab1896c106fa8e96bb2216198bc1a",
+            "start": 149
+          },
+          "sha256": "e35e00f6b2d0d903ae9b6d8dd82f15768a55433a862b86b1b7fe637d82d61c01"
         },
         {
-          "destination": "A CE Site is deployed as a cluster with three control nodes and optional worker nodes. The minimum resource requirements for each Mesh node are 8 vCPUs, 32 GB RAM, and 80 GB disk storage.\n",
-          "source": "A CE Site is deployed as a cluster with three control nodes and optional worker nodes. The minimum resource requirements for each node are 8 vCPUs, 32 GB RAM, and 80 GB disk storage for Mesh nodes or 100 GB disk storage for App Stack nodes.\n"
+          "location": "# Customer Edge Site Sizing Reference@1/## Customer Edge Site resource requirements@1:paragraph:18",
+          "prose_span": {
+            "end": 172,
+            "sha256": "ec73f299ed42352d4e93b4ca9b6a7d3bffb25dbf74b67b04cff42e4cd7463759",
+            "start": 158
+          },
+          "sha256": "e35e00f6b2d0d903ae9b6d8dd82f15768a55433a862b86b1b7fe637d82d61c01"
+        },
+        {
+          "location": "# Customer Edge Site Sizing Reference@1/## Customer Edge Site resource requirements@1:paragraph:22",
+          "prose_span": {
+            "end": 239,
+            "sha256": "4a44ac37c78a5d65358e39eadd25aacced4ed1fbcbd172171ff6dcd7ce18b151",
+            "start": 196
+          },
+          "sha256": "7b6c959462df5118d51e4ead27ec680bde686578dc26aa46b62829f9f9367af9"
         }
       ],
-      "review_index": 35,
+      "disposition": "keep",
+      "input_sha256": "7cd4ba6037c31ced427ea5252cea43a00dac42b6556d8706bcea81a3b3816298",
+      "output_sha256": "ec55d8b666e1f5bd063e4c7514f3193099ae0f2e66b3f5f85ccf9b3de34bf477",
+      "reason": "independent_curation_validation_required",
+      "review_index": null,
       "url": "https://docs.cloud.f5.com/docs-v2/multi-cloud-network-connect/reference/ce-site-size-ref"
     },
     {
@@ -613,7 +632,7 @@
       "replacements": [
         {
           "destination": "",
-          "source": "There are multiple considerations for software development and application lifecycle - develop, build, package, deploy, secure, and operate. While developers love their development and build tools, they prefer that deployment, security, and operations be handled by someone else. This is abundantly clear with rapid adoption of cloud providers and Kubernetes.\n\nOur goal with F5® Distributed Cloud App Stack (App Stack) has been to make it extremely easy for developers and devops teams to deploy, secure, and operate their applications using a consistent and cloud native solution across multiple sites - private data-centers, multiple cloud providers, and/or edge locations. This becomes critical when the number of sites are large or there are different underlying platforms and services. App Stack provides the following capabilities across distributed locations:\n\n1. **Deploy** - Since Kubernetes is becoming the de-facto industry standard for orchestrating applications, F5® Distributed Cloud has chosen to implement its control plane with a Kubernetes compatible API for orchestration while delivering additional capabilities of managing and securing multiple clusters across distributed locations. This makes it seamless to integrate with third party tools like Spinnaker for CI/CD, etc. For packaging of microservices, we prefer Docker images, which have become another de-facto approach.\n3. **Operate** - As a fully managed cluster in every site with support for fleet management across sites, the SRE (site reliability engineering) is responsible for the lifecycle management of the clusters and the sites. There is a comprehensive system to collect logs, metrics, traces, and alerts from every customer site as well as our global infrastructure to present a unified view. The details of this is covered in the [Monitoring section](https://docs.cloud.f5.com/docs-v2/platform/concepts/monitoring).\n\nThere are two scenarios where App Stack and its multi-cluster application lifecycle management will be valuable for the customer:\n\n- **Multi-Cloud** - Teams are developing in multiple cloud providers and multiple regions. The reasons for this could be features provided by a particular cloud provider, cost, administrative domains, team preference, or legacy.\n- **Edge** - When applications are deployed in multiple edge sites to solve latency, bandwidth or scale issues. For example, in retail locations, cell towers, factories, etc.\n\nWhen dealing with multiple clusters, an operator can take different paths - it can address each cluster individually and build automation tooling for deployment, identity, metrics, logs, etc. Another approach is to deploy and manage Kubernetes Cluster Federation (kube-fed) control plane and it can make multiple physical clusters look like one cluster. Neither of these solutions provide an out-of-the-box and complete application platform for managing multiple clusters as a fleet while removing the need for doing custom tooling, operating control planes, and integrating with other products to solve problems of identity, connectivity, security, etc.\n\nF5 Distributed Cloud Services provide a tenant with a representative application cluster where customer deploys their applications and based on configuration our distributed control plane will replicate and manage them across multiple sites. In addition to containerized applications, the platform also provides the ability to manage virtual machines.\n\n---\n\n"
+          "source": "There are multiple considerations for software development and application lifecycle - develop, build, package, deploy, secure, and operate. While developers love their development and build tools, they prefer that deployment, security, and operations be handled by someone else. This is abundantly clear with rapid adoption of cloud providers and Kubernetes.\n\nOur goal with F5\u00ae Distributed Cloud App Stack (App Stack) has been to make it extremely easy for developers and devops teams to deploy, secure, and operate their applications using a consistent and cloud native solution across multiple sites - private data-centers, multiple cloud providers, and/or edge locations. This becomes critical when the number of sites are large or there are different underlying platforms and services. App Stack provides the following capabilities across distributed locations:\n\n1. **Deploy** - Since Kubernetes is becoming the de-facto industry standard for orchestrating applications, F5\u00ae Distributed Cloud has chosen to implement its control plane with a Kubernetes compatible API for orchestration while delivering additional capabilities of managing and securing multiple clusters across distributed locations. This makes it seamless to integrate with third party tools like Spinnaker for CI/CD, etc. For packaging of microservices, we prefer Docker images, which have become another de-facto approach.\n3. **Operate** - As a fully managed cluster in every site with support for fleet management across sites, the SRE (site reliability engineering) is responsible for the lifecycle management of the clusters and the sites. There is a comprehensive system to collect logs, metrics, traces, and alerts from every customer site as well as our global infrastructure to present a unified view. The details of this is covered in the [Monitoring section](https://docs.cloud.f5.com/docs-v2/platform/concepts/monitoring).\n\nThere are two scenarios where App Stack and its multi-cluster application lifecycle management will be valuable for the customer:\n\n- **Multi-Cloud** - Teams are developing in multiple cloud providers and multiple regions. The reasons for this could be features provided by a particular cloud provider, cost, administrative domains, team preference, or legacy.\n- **Edge** - When applications are deployed in multiple edge sites to solve latency, bandwidth or scale issues. For example, in retail locations, cell towers, factories, etc.\n\nWhen dealing with multiple clusters, an operator can take different paths - it can address each cluster individually and build automation tooling for deployment, identity, metrics, logs, etc. Another approach is to deploy and manage Kubernetes Cluster Federation (kube-fed) control plane and it can make multiple physical clusters look like one cluster. Neither of these solutions provide an out-of-the-box and complete application platform for managing multiple clusters as a fleet while removing the need for doing custom tooling, operating control planes, and integrating with other products to solve problems of identity, connectivity, security, etc.\n\nF5 Distributed Cloud Services provide a tenant with a representative application cluster where customer deploys their applications and based on configuration our distributed control plane will replicate and manage them across multiple sites. In addition to containerized applications, the platform also provides the ability to manage virtual machines.\n\n---\n\n"
         }
       ],
       "review_index": 37,
@@ -647,7 +666,7 @@
         },
         {
           "destination": "",
-          "source": " In addition, customer workloads also run in this K8s cluster if App Stack services are enabled on these nodes. This managed K8s on node is referred to as “physical K8s” from now on."
+          "source": " In addition, customer workloads also run in this K8s cluster if App Stack services are enabled on these nodes. This managed K8s on node is referred to as \u201cphysical K8s\u201d from now on."
         },
         {
           "destination": "### Site Networking\n\n",
@@ -674,7 +693,7 @@
         },
         {
           "destination": "F5 Distributed Cloud Mesh",
-          "source": "F5® Distributed Cloud Mesh or F5® Distributed Cloud App Stack"
+          "source": "F5\u00ae Distributed Cloud Mesh or F5\u00ae Distributed Cloud App Stack"
         },
         {
           "destination": "F5 Distributed Cloud node",
@@ -702,7 +721,7 @@
       "replacements": [
         {
           "destination": "F5 Distributed Cloud Mesh connects and secures applications across edge, cloud, and the global network. The SaaS platform provides centrally managed networking and security services.\n",
-          "source": "F5 Distributed Cloud provides services - F5® Distributed Cloud Mesh (Mesh) to connect & secure and F5® Distributed Cloud App Stack (App Stack) to deploy & operate your apps across the edge, multi-cloud, and our global application delivery network. Using this SaaS platform, we remove the need for you to deploy and integrate many disparate networking and app services -- dramatically reducing cost and simplifying operations for NetOps and DevOps.\n"
+          "source": "F5 Distributed Cloud provides services - F5\u00ae Distributed Cloud Mesh (Mesh) to connect & secure and F5\u00ae Distributed Cloud App Stack (App Stack) to deploy & operate your apps across the edge, multi-cloud, and our global application delivery network. Using this SaaS platform, we remove the need for you to deploy and integrate many disparate networking and app services -- dramatically reducing cost and simplifying operations for NetOps and DevOps.\n"
         }
       ],
       "review_index": 41,
@@ -751,12 +770,12 @@
           "source": "[App Stack](https://docs.cloud.f5.com/docs-v2/platform/overview/app-stack) and [Mesh](https://docs.cloud.f5.com/docs-v2/platform/overview/mesh) services may be consumed in public/private clouds, edge locations by deploying Nodes. In addition to consuming these services in your sites, it is also possible to consume these services entirely from F5 Distributed Cloud global infrastructure without the need to deploy any Node. The global points of presence (PoPs) are interconnected using a dedicated and redundant private backbone, multiple transit and peering connections for direct connectivity across multiple cloud providers, enterprise cloud and edge locations, and telecom operators. These PoPs serve three purposes:\n"
         },
         {
-          "destination": "2. [F5® Distributed Cloud Mesh]",
-          "source": "3. [F5® Distributed Cloud Mesh]"
+          "destination": "2. [F5\u00ae Distributed Cloud Mesh]",
+          "source": "3. [F5\u00ae Distributed Cloud Mesh]"
         },
         {
-          "destination": "3. F5® Distributed Cloud Console",
-          "source": "4. F5® Distributed Cloud Console"
+          "destination": "3. F5\u00ae Distributed Cloud Console",
+          "source": "4. F5\u00ae Distributed Cloud Console"
         }
       ],
       "review_index": 43,
@@ -906,7 +925,7 @@
       "replacements": [
         {
           "destination": "F5 Distributed Cloud Mesh services",
-          "source": "additional F5 Distributed Cloud Mesh and F5® Distributed Cloud App Stack services"
+          "source": "additional F5 Distributed Cloud Mesh and F5\u00ae Distributed Cloud App Stack services"
         }
       ],
       "review_index": 55,
@@ -921,7 +940,7 @@
       "replacements": [
         {
           "destination": "Mesh services",
-          "source": "Mesh and F5® Distributed Cloud App Stack services"
+          "source": "Mesh and F5\u00ae Distributed Cloud App Stack services"
         }
       ],
       "review_index": 56,
@@ -1142,6 +1161,21 @@
       "replacements": [],
       "review_index": 66,
       "url": "https://my.f5.com/manage/s/article/K000150311"
+    },
+    {
+      "accepted_output_sha256": [
+        "82839903b5de21875bc444dca5b0ec02ce5de94f7ac8c192c1cc5321cb4fa87d",
+        "b843e2bf3c04c26d2a81145774a204995abd0aaa5d7c34ffc9344172828f4b56"
+      ],
+      "block_removals": [],
+      "disposition": "keep",
+      "input_sha256": "82839903b5de21875bc444dca5b0ec02ce5de94f7ac8c192c1cc5321cb4fa87d",
+      "output_sha256": "82839903b5de21875bc444dca5b0ec02ce5de94f7ac8c192c1cc5321cb4fa87d",
+      "reason": "independently_validated_current_source",
+      "renewal_binding_sha256": "7a0af9d9bd61f3dd8144d9862c5cb7829441de9e1eae47783d3eb05242e07213",
+      "renewal_validation_sha256": "f953453767279d7657afb8b57c23de9644778bbfdc6e0444452c0626e5a76c34",
+      "review_index": null,
+      "url": "https://my.f5.com/manage/s/article/K000147794"
     }
   ],
   "media": [
