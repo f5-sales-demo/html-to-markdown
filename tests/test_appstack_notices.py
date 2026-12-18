@@ -176,6 +176,33 @@ def test_notice_candidates_are_hints_and_have_complete_structural_guards() -> No
     assert NOTE not in result.body
 
 
+@pytest.mark.parametrize(
+    ("suffix", "matches"),
+    [("", True), (" Run `appstack deploy`.", False), (" Use App Stack instead.", False)],
+)
+def test_deployment_scope_notice_requires_the_exact_reviewed_block(
+    suffix: str, matches: bool
+) -> None:
+    notice = (
+        "> **Important:** This guide does not provide instructions on how to deploy "
+        f"an F5 App Stack Site.{suffix}\n"
+    )
+    body = BODY.replace(NOTE, notice)
+    policy = reviewed_policy(body, notice)
+    assert policy.appstack is not None
+    compiler = policy.appstack
+    decision = compiler.decisions[URL]
+    rules = compiler.notice_rules(body)
+    assert rules == (decision["retained_notices"] if matches else [])
+    result = compiler.transform(body, URL)
+    assert result.omit is not matches
+    if matches:
+        assert result.body == body
+        assert policy.retired(body + "\nOther context.\n", url=URL)
+        decision.pop("retained_notices")
+        assert compiler.transform(body, URL).omit
+
+
 def test_final_validation_rejects_a_changed_notice(tmp_path: Path) -> None:
     article(tmp_path, BODY.replace("1.23", "1.24"))
     with pytest.raises(ValueError, match="AppStack"):

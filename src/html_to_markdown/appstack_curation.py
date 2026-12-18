@@ -124,11 +124,15 @@ class AppStackFilter:
     def _limitation_notice(self, block: Any) -> bool:
         """Identify review candidates; this grammar grants no retention approval."""
         text = _normal(block.text)
-        if (
-            block.kind != "paragraph"
-            or not re.match(r"^>\s*\*\*note:\*\*\s+", text)
-            or re.search(r"https?://|`|\]\(|<|\[.*\]", text)
+        if block.kind != "paragraph" or re.search(r"https?://|`|\]\(|<|\[.*\]", text):
+            return False
+        if re.fullmatch(
+            r"^>\s*\*\*important:\*\*\s+this guide does not provide instructions "
+            r"on how to deploy an f5 app stack site\.\s*$",
+            text,
         ):
+            return True
+        if not re.match(r"^>\s*\*\*note:\*\*\s+", text):
             return False
         remainder, count = re.subn(
             r"\bdoes not support\s+(?:f5®?\s+)?(?:distributed cloud\s+)?"
