@@ -14,6 +14,7 @@ from html_to_markdown.curation import (
     curate_topics,
     digest,
     json_bytes,
+    retirement_preflight,
     validate_curation,
 )
 from html_to_markdown.models import PageMetadata
@@ -201,6 +202,66 @@ def test_deployment_scope_notice_requires_the_exact_reviewed_block(
         assert policy.retired(body + "\nOther context.\n", url=URL)
         decision.pop("retained_notices")
         assert compiler.transform(body, URL).omit
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [None, "changed_input", "missing_binding", "missing_validation", "changed_output", "retired"],
+)
+def test_retirement_preflight_replays_only_guarded_appstack_replacements(
+    tmp_path: Path, fault: str | None
+) -> None:
+    example = "Use Mesh or App Stack at the edge.\n"
+    body = BODY.replace(NOTE, example)
+    expected = body.replace(" or App Stack", "")
+    path = article(tmp_path, body)
+    metadata, original = split_document(path.read_text())
+    raw = reviewed_policy(body, example).raw
+    decision = raw["topics"][0]["documents"][0]
+    decision.pop("retained_notices")
+    decision.update(
+        replacements=[{"source": " or App Stack", "destination": "", "count": 1}],
+        output_sha256=digest(expected.encode()),
+    )
+    raw["topics"].append(
+        {
+            "id": "vesctl-retired",
+            "mode": "automatic",
+            "retired_identities": [],
+            "retired_urls": [],
+            "retired_patterns": [],
+            "candidate_detectors": ["vesctl"],
+            "documents": [
+                {
+                    "url": URL,
+                    "disposition": "keep",
+                    "reason": "independently_validated_current_source",
+                    "input_sha256": digest(expected.encode()),
+                    "output_sha256": digest(expected.encode()),
+                    "source_sha256": "c" * 64,
+                }
+            ],
+            "media": [],
+            "evidence_inputs": [],
+        }
+    )
+    if fault == "changed_input":
+        original += "\nAdditional context.\n"
+    elif fault in {"missing_binding", "missing_validation"}:
+        decision.pop("renewal_" + fault.removeprefix("missing_") + "_sha256")
+    elif fault == "changed_output":
+        decision["output_sha256"] = "0" * 64
+    elif fault == "retired":
+        decision["replacements"][0]["destination"] = " and App Stack"
+        decision["output_sha256"] = digest(body.replace(" or App Stack", " and App Stack").encode())
+
+    policy = CurationPolicy(raw, digest(json_bytes(raw)))
+    _, results, _ = retirement_preflight(tmp_path, [(path, metadata, original)], policy)
+    if fault is None:
+        assert not results[path].omit
+        assert results[path].body == expected
+    else:
+        assert results[path].omit
 
 
 def test_final_validation_rejects_a_changed_notice(tmp_path: Path) -> None:

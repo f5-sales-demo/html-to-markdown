@@ -745,8 +745,19 @@ def _reviewed_prior_topics(metadata: dict[str, Any], body: str, policy: Curation
         ):
             return body
         try:
-            revised = remove_blocks(current, decision.get("block_removals", []))
-            revised = relocate_references(revised, decision.get("media_references", []))
+            if topic["id"] == "appstack-retired" and decision.get("replacements"):
+                if policy.appstack is None or any(
+                    not re.fullmatch(r"[0-9a-f]{64}", str(decision.get(field, "")))
+                    for field in ("renewal_binding_sha256", "renewal_validation_sha256")
+                ):
+                    raise ValueError("reviewed AppStack replacements lack independent proof")
+                appstack = policy.appstack.transform(current, url)
+                if appstack.omit:
+                    raise ValueError("reviewed AppStack replacements failed retirement checks")
+                revised = appstack.body
+            else:
+                revised = remove_blocks(current, decision.get("block_removals", []))
+                revised = relocate_references(revised, decision.get("media_references", []))
         except ValueError:
             return body
         if digest(revised.encode()) != decision["output_sha256"]:
