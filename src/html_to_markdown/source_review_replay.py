@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .content_inventory import atomic_private
+from .content_policy import historical_api_replay
 from .curation import historical_curation_replay
 from .enrichment.analysis import sha
 from .review_controller_compatibility import replay_provenance
@@ -33,11 +34,12 @@ def _verify_review_record(
     saved = json.loads(data)
     if saved["disposition"] not in {"accepted", "policy_excluded"}:
         return None
-    historical_policy = None
+    historical_policy = historical_api = None
     if sealed_records is not None:
         if sha(data) != sealed_records.get(record["path"]):
             raise ValueError("source admission decision changed")
         historical_policy = saved["binding"].get("curation_policy_sha256")
+        historical_api = saved["binding"].get("api_policy_sha256")
     # Replay into an isolated copy so verification never repairs its target.
     with tempfile.TemporaryDirectory(prefix="source-review-replay-") as directory:
         scratch = Path(directory)
@@ -52,7 +54,7 @@ def _verify_review_record(
         copy_relevance_history(output, scratch, saved)
         copy = scratch / "document.json"
         atomic_private(copy, data)
-        with historical_curation_replay(historical_policy):
+        with historical_curation_replay(historical_policy), historical_api_replay(historical_api):
             actual = replay(capture, scratch, copy, "replay", None)
         if actual != saved:
             raise ValueError("source admission replay differs from receipt")
