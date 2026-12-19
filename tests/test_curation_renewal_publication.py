@@ -1,5 +1,6 @@
 """Catalog promotion requires real planner replay and independently protected facts."""
 
+import copy
 import json
 import shutil
 from pathlib import Path
@@ -8,7 +9,8 @@ import pytest
 from test_curation_renewal import validation
 from test_source_refresh import prepare
 
-from html_to_markdown.curation import blocks, json_bytes, load_curation_policy
+from html_to_markdown import curation_renewal_policy
+from html_to_markdown.curation import CurationPolicy, blocks, json_bytes, load_curation_policy
 from html_to_markdown.curation_renewal import TOPICS, proposal_context
 from html_to_markdown.curation_renewal_jobs import run_renewal
 from html_to_markdown.curation_renewal_policy import qualify_policy, reviewed_policy
@@ -23,6 +25,7 @@ from html_to_markdown.enrichment.contracts import ResponseEvidence
 from html_to_markdown.enrichment.gates import request_hash
 from html_to_markdown.models import PageMetadata
 from html_to_markdown.render import serialize_document, split_document
+from html_to_markdown.vesctl_curation import VesctlFilter
 
 
 def evidence(body, value):
@@ -144,6 +147,72 @@ def test_actual_planner_replay_and_catalog_pins_are_deterministic(tmp_path):
         b"curl --fail" not in data and b"Expect healthy origins" not in data
         for data in first.values()
     )
+
+
+@pytest.mark.parametrize(
+    "prior_scope", ["exact", "changed_input", "changed_metadata", "other_source"]
+)
+def test_no_edit_renewal_preserves_only_exact_reviewed_vesctl_relocation(
+    tmp_path, monkeypatch, prior_scope
+):
+    old_url = "https://docs.cloud.f5.com/docs-v2/shared-configuration/how-tos/alerting/alerts-slack"
+    current_url = "https://docs.f5.com/distributed-cloud/how-to/alerting/alerts-slack/"
+    body = (
+        "# Cloud services\n\n"
+        f"Use [Alerting]({old_url}) to configure notifications.\n\n"
+        f"See the [Alerting guide]({old_url}) for delivery settings.\n"
+    )
+    output, source, _, _, _, _ = prepared(tmp_path, body)
+    body = source["body"]
+    current_body = body.replace(old_url, current_url)
+    current = load_curation_policy()
+    raw = copy.deepcopy(current.raw)
+    topic = next(item for item in raw["topics"] if item["id"] == "vesctl-retired")
+    previous = {
+        "url": source["identity"],
+        "disposition": "keep",
+        "reason": "reviewed independent link relocation",
+        "input_sha256": sha(body),
+        "source_sha256": VesctlFilter.source_digest(source["metadata"], body),
+        "output_sha256": sha(current_body),
+        "accepted_output_sha256": [sha(current_body)],
+        "replacements": [{"source": old_url, "destination": current_url, "count": 2}],
+    }
+    if prior_scope == "changed_input":
+        previous["input_sha256"] = sha(body + "Different input.")
+    elif prior_scope == "changed_metadata":
+        previous["source_sha256"] = VesctlFilter.source_digest(
+            {**source["metadata"], "title": "Different title"}, body
+        )
+    elif prior_scope == "other_source":
+        previous["url"] = "https://my.f5.com/manage/s/article/K000123457"
+    topic["documents"].append(previous)
+    monkeypatch.setattr(
+        curation_renewal_policy, "load_curation_policy", lambda: CurationPolicy(raw, current.sha256)
+    )
+
+    qualified = reviewed_policy(output, [source])
+    updated_topic = next(item for item in qualified.topics if item["id"] == "vesctl-retired")
+    decision = next(row for row in updated_topic["documents"] if row["url"] == source["identity"])
+    assert decision["renewal_binding_sha256"] == source["binding_sha256"]
+    assert decision["renewal_validation_sha256"]
+    if prior_scope != "exact":
+        assert not decision.get("replacements")
+        assert decision["accepted_output_sha256"] == [sha(body)]
+        return
+
+    assert decision["replacements"] == previous["replacements"]
+    assert decision["accepted_output_sha256"] == [sha(current_body)]
+    assert qualified.vesctl is not None
+    transformed = qualified.vesctl.transform(
+        body, source["identity"], dependent=True, metadata=source["metadata"]
+    )
+    assert not transformed.omit
+    assert transformed.body == current_body
+    assert qualified.vesctl.transform(body, source["identity"], dependent=True).omit
+    assert qualified.vesctl.transform(
+        body + "\nChanged input.\n", source["identity"], dependent=True, metadata=source["metadata"]
+    ).omit
 
 
 def test_reviewed_retirement_guard_survives_qualified_api_migration(tmp_path):
