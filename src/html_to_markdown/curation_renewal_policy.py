@@ -75,6 +75,48 @@ def _materialized_policy(raw: dict[str, Any]) -> CurationPolicy:
     return CurationPolicy(policy, sha(bytes(linked)))
 
 
+def _preserve_reviewed_vesctl_relocation(
+    topic: dict[str, Any], decision: dict[str, Any]
+) -> dict[str, Any]:
+    """Carry a prior guarded relocation through an exact no-edit renewal."""
+    source = decision.get("source_sha256")
+    input_digest = decision["input_sha256"]
+    if (
+        topic["id"] != "vesctl-retired"
+        or decision["disposition"] != "keep"
+        or not source
+        or decision["output_sha256"] != input_digest
+        or decision.get("accepted_output_sha256") != [input_digest]
+    ):
+        return decision
+    if any(decision.get(key) for key in ("block_removals", "media_references", "replacements")):
+        return decision
+
+    previous = next((row for row in topic["documents"] if row["url"] == decision["url"]), None)
+    if (
+        previous is None
+        or previous["disposition"] != "keep"
+        or not previous.get("replacements")
+        or (previous["input_sha256"], previous.get("source_sha256")) != (input_digest, source)
+    ):
+        return decision
+    if (
+        previous.get("block_removals")
+        or previous.get("media_references")
+        or previous["output_sha256"] == input_digest
+        or input_digest in previous.get("accepted_output_sha256", [])
+    ):
+        return decision
+
+    # Only the relocated bytes remain eligible output. The new source-stage
+    # acceptance adds provenance without authorizing the unrelocated links.
+    return {
+        **previous,
+        "renewal_binding_sha256": decision["renewal_binding_sha256"],
+        "renewal_validation_sha256": decision["renewal_validation_sha256"],
+    }
+
+
 def reviewed_policy(output: Path, contexts: list[dict[str, Any]]) -> CurationPolicy:
     """Return policy only after every consulted original source ledger is verified."""
     with governed_scope(output):
@@ -121,6 +163,7 @@ def _reviewed_policy(output: Path, contexts: list[dict[str, Any]]) -> CurationPo
                 "renewal_binding_sha256": context["binding_sha256"],
                 "renewal_validation_sha256": sha(json_bytes(result)),
             }
+            decision = _preserve_reviewed_vesctl_relocation(topic, decision)
             topic["documents"] = [
                 old
                 for old in topic["documents"]
