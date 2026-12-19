@@ -252,7 +252,7 @@ class ContentPolicy:
         }
 
 
-_RELEASED_93_API_SHA256 = "4ec401731fd4e6d6175d80298f346c712f2fc9f2d65937ff7f9391fc2ba397dd"
+_RELEASED_93_POLICY_DIGEST = "4ec401731fd4e6d6175d80298f346c712f2fc9f2d65937ff7f9391fc2ba397dd"
 _REPLAY_API_SHA256: ContextVar[str | None] = ContextVar("sealed_replay_api_sha256", default=None)
 
 
@@ -272,7 +272,7 @@ def load_content_policy(path: Path | None = None) -> ContentPolicy:
         return _load_content_policy(path, topics)
     active = Path(__file__).with_name("content_policy.json")
     historical = _REPLAY_API_SHA256.get()
-    if historical != _RELEASED_93_API_SHA256:
+    if historical != _RELEASED_93_POLICY_DIGEST:
         return _load_content_policy(active, topics)
     archive = active.parent / "content-policy-history" / "v1.14.93" / active.name
     policy = _load_content_policy(archive, topics)
