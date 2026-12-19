@@ -184,3 +184,44 @@ def test_historical_api_policy_cache_does_not_cross_replay_scope(tmp_path):
     assert load_content_policy(cold_cache).topic_policy.sha256 == current
     assert load_content_policy(warm_cache) is live
     assert live.topic_policy.sha256 == current
+
+
+def test_receipt_pinned_api_replay_uses_the_released_catalog_only_for_matching_records(
+    tmp_path, monkeypatch
+):
+    output = prepared(tmp_path, count=3)
+    historical = "4ec401731fd4e6d6175d80298f346c712f2fc9f2d65937ff7f9391fc2ba397dd"
+    archived_catalog = "c620dccc21247efb9b9ecf3cac2ff2d2be3ba04fa6a449291790d05607296929"
+    active = load_content_policy()
+    assert active.policy_digest != historical
+    sealed = {}
+    for i, pin in enumerate((historical, active.policy_digest, "b" * 64)):
+        name = f"documents/{i}.json"
+        path = output / name
+        record = json.loads(path.read_bytes())
+        record["binding"]["api_policy_sha256"] = pin
+        path.write_bytes(json_bytes(record))
+        sealed[name] = sha(path.read_bytes())
+
+    observed = {}
+
+    def replay(capture, scratch, path, phase, client):
+        assert phase == "replay" and client is None
+        saved = json.loads(path.read_bytes())
+        policy = load_content_policy()
+        observed[saved["item"]["identity"]] = (policy.policy_digest, policy.catalog_digest)
+        return saved
+
+    monkeypatch.setattr(jobs, "review_one", replay)
+    live = active.policy_digest, active.catalog_digest
+    jobs.verify_reviews(tmp_path, output)
+    assert observed == dict.fromkeys(("0", "1", "2"), live)
+    jobs.verify_reviews(tmp_path, output, sealed_records=sealed)
+    assert observed == {"0": (historical, archived_catalog), "1": live, "2": live}
+    assert load_content_policy() is active
+
+    observed.clear()
+    sealed["documents/0.json"] = "f" * 64
+    with pytest.raises(ValueError, match="source admission decision changed"):
+        jobs.verify_reviews(tmp_path, output, sealed_records=sealed)
+    assert "0" not in observed

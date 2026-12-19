@@ -1,14 +1,19 @@
 {
   "catalog": {
     "path": "api_destination_catalog.json.gz",
-    "sha256": "c620dccc21247efb9b9ecf3cac2ff2d2be3ba04fa6a449291790d05607296929"
+    "sha256": "ccf688ebacd74197e862d8c709b35d590fa88f9e82db1a423f8241d5638f0ec4"
   },
   "exclusions": [
     "https://docs.cloud.f5.com/docs-v2/api",
     "https://docs.cloud.f5.com/docs-v2/platform/reference/api-ref"
   ],
   "fallback": "https://f5-sales-demo.github.io/api-specs-enriched/en/api-reference/",
-  "overrides": [],
+  "overrides": [
+    {
+      "destination": "https://f5-sales-demo.github.io/api-specs-enriched/api-reference/other/operations/vesioschemasite_signaturescustomsitesignaturesapiupdatesignatures/",
+      "legacy_url": "https://docs.cloud.f5.com/docs-v2/api/site-signatures"
+    }
+  ],
   "schema_version": 1,
   "version": "1.0.1"
 }

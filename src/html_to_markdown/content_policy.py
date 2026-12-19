@@ -9,6 +9,9 @@ import hashlib
 import json
 import re
 import unicodedata
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -249,9 +252,33 @@ class ContentPolicy:
         }
 
 
+_RELEASED_93_POLICY_DIGEST = "4ec401731fd4e6d6175d80298f346c712f2fc9f2d65937ff7f9391fc2ba397dd"
+_REPLAY_API_SHA256: ContextVar[str | None] = ContextVar("sealed_replay_api_sha256", default=None)
+
+
+@contextmanager
+def historical_api_replay(policy_sha256: str | None) -> Iterator[None]:
+    """Select released API policy only while independently replaying an exact sealed record."""
+    token = _REPLAY_API_SHA256.set(policy_sha256)
+    try:
+        yield
+    finally:
+        _REPLAY_API_SHA256.reset(token)
+
+
 def load_content_policy(path: Path | None = None) -> ContentPolicy:
-    path = path or Path(__file__).with_name("content_policy.json")
-    return _load_content_policy(path, load_curation_policy())
+    topics = load_curation_policy()
+    if path is not None:
+        return _load_content_policy(path, topics)
+    active = Path(__file__).with_name("content_policy.json")
+    historical = _REPLAY_API_SHA256.get()
+    if historical != _RELEASED_93_POLICY_DIGEST:
+        return _load_content_policy(active, topics)
+    archive = active.parent / "content-policy-history" / "v1.14.93" / active.name
+    policy = _load_content_policy(archive, topics)
+    if policy.policy_digest != historical:
+        raise ValueError("historical API policy digest changed")
+    return policy
 
 
 @lru_cache(maxsize=8)
