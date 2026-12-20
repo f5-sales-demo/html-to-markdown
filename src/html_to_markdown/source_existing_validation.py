@@ -15,7 +15,6 @@ from .enrichment.gates import request_hash
 from .enrichment.requests import request
 from .media_encoding import review_media_encoding, source_review_encoding
 from .source_admission_requests import source_request as _request
-from .source_binding_context import privacy_context
 from .source_boundary_review import execute_cached_source, parse_source_response
 from .source_candidate import retirement_rules as _retirement_rules
 from .source_curation import preview_curation
@@ -202,8 +201,10 @@ def validate_source_candidate(
     proposal = PrivacyDecision.model_validate(checked["original_proposal"])
     classification_ev = None
     if any(choice.disposition == "unresolved" for choice in projected.findings):
+        # The qualified proposal and its replacement guards belong to the original context.
+        original_context = checked["original_context"]
         body = final_request(
-            privacy_context(context),
+            original_context,
             candidate,
             visual + candidate_visual,
             proposal=proposal,
@@ -212,7 +213,7 @@ def validate_source_candidate(
         path = directory / "findings" / (request_hash(body) + ".json")
         classified, classification_ev = _phase(path, body, FinalClassification, client)
         try:
-            check_classification(privacy_context(context), candidate, classified)
+            check_classification(original_context, candidate, classified)
         except ValueError:
             _invalid(path, client)
             raise
