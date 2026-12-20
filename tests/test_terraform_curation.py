@@ -27,6 +27,69 @@ from html_to_markdown.state import StateStore
 BASE = "https://docs.cloud.f5.com/docs-v2/platform/how-to/"
 
 
+@pytest.mark.parametrize(
+    ("defect", "error"),
+    [
+        (None, None),
+        ("missing_review", "lack exact independent review"),
+        ("wrong_output", "block output changed"),
+        ("retired_content_remains", "requires further curation"),
+    ],
+)
+def test_exact_reviewed_blocks_precede_broad_profile(defect: str | None, error: str | None) -> None:
+    body = """# Networking
+
+Retain the current interface design and the independent cloud network procedure.
+
+## Setup
+
+The private subnet needs a separate route table.
+
+[Obsolete example](https://registry.terraform.io/providers/volterraedge/volterra)
+
+The route table serves independently managed application subnets.
+"""
+    active = load_curation_policy()
+    raw = copy.deepcopy(active.raw)
+    topic = next(item for item in raw["topics"] if item["id"] == "terraform-provider-current")
+    url = BASE + "reviewed-networking"
+    topic["profiles"][url] = {
+        "input_sha256": "0" * 64,
+        "remove_sections": ["## Setup"],
+    }
+    broad = CurationPolicy(raw, active.sha256).terraform
+    assert broad is not None
+    assert "separate route table" not in broad.transform(body, url).body
+
+    marker = "separate route table" if defect == "retired_content_remains" else "[Obsolete example]"
+    block = next(b for b in blocks(body) if b.kind == "paragraph" and marker in b.text)
+    removals = [{"location": block.location, "sha256": block.sha256}]
+    revised = remove_blocks(body, removals)
+    decision = {
+        "url": url,
+        "disposition": "keep",
+        "input_sha256": digest(body.encode()),
+        "output_sha256": "1" * 64 if defect == "wrong_output" else digest(revised.encode()),
+        "block_removals": removals,
+        "renewal_binding_sha256": "2" * 64,
+    }
+    if defect != "missing_review":
+        decision["renewal_validation_sha256"] = "3" * 64
+    topic["documents"].append(decision)
+    current = CurationPolicy(raw, active.sha256).terraform
+    assert current is not None
+    if error:
+        with pytest.raises(ValueError, match=error):
+            current.transform(body, url)
+        return
+    result = current.transform(body, url)
+    assert result.body == revised and "separate route table" in result.body
+    assert result.findings == [{"reason": "reviewed_block_removals"}]
+    assert current.transform(revised, url).body == revised
+    changed = body.replace("private subnet", "new subnet")
+    assert current.transform(changed, url) == broad.transform(changed, url)
+
+
 def test_mixed_hcl_preserves_aws_and_quoted_interpolation() -> None:
     body = """# Terraform networking
 
@@ -412,7 +475,10 @@ resource "volterra_origin_pool" "old" { name = "old" }
         store.close()
 
 
-def test_retained_media_digest_is_revalidated_after_curation(tmp_path: Path) -> None:
+@pytest.mark.parametrize("reviewed_blocks", [False, True])
+def test_retained_media_digest_is_revalidated_after_curation(
+    tmp_path: Path, reviewed_blocks: bool
+) -> None:
     body = """# Terraform network design
 
 The architecture diagram explains how an AWS VPC connects private application
@@ -437,6 +503,21 @@ resource "volterra_origin_pool" "old" { name = "old" }
             "source_documents": [path.relative_to(tmp_path / "content").as_posix()],
         }
     )
+    if reviewed_blocks:
+        metadata, prepared = split_document(path.read_text())
+        block = next(block for block in blocks(prepared) if block.kind == "fence")
+        removals = [{"location": block.location, "sha256": block.sha256}]
+        raw["topics"][-1]["documents"].append(
+            {
+                "url": metadata["url"],
+                "disposition": "keep",
+                "input_sha256": digest(prepared.encode()),
+                "output_sha256": digest(remove_blocks(prepared, removals).encode()),
+                "block_removals": removals,
+                "renewal_binding_sha256": "2" * 64,
+                "renewal_validation_sha256": "3" * 64,
+            }
+        )
     active = CurationPolicy(raw, digest(json_bytes(raw)))
     assert curate_topics(tmp_path, policy=active)["counts"]["keep"] == 1
     validate_curation(tmp_path, policy=active)

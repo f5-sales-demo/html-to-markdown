@@ -1,7 +1,7 @@
 """Offline, structural removal of the retired Volterra Terraform provider.
 
-This filter is intentionally independent of a page's original digest. A changed
-page goes through the same analysis as a first capture or a carried-forward page.
+Exact independently reviewed block removals precede automatic analysis.
+Changed inputs continue through the ordinary retirement rules.
 """
 
 from __future__ import annotations
@@ -254,6 +254,11 @@ class TerraformFilter:
             raise ValueError("invalid Terraform resource mapping")
         self.retired_links = tuple(_normal(value) for value in topic["retired_documentation_urls"])
         self.reviewed_urls = set(topic.get("baseline_reviewed_urls", []))
+        self.reviewed_urls.update(
+            row["url"]
+            for row in topic.get("documents", ())
+            if row["disposition"] == "keep" and row.get("block_removals")
+        )
         linked_path = root / topic["linked_examples_catalog"]["path"]
         linked_payload = linked_path.read_bytes()
         if hashlib.sha256(linked_payload).hexdigest() != topic["linked_examples_catalog"]["sha256"]:
@@ -416,9 +421,33 @@ class TerraformFilter:
             findings.append({"reason": "reviewed_wording", "source": old, "destination": new})
         return body, findings, removed
 
+    def transform(self, body: str, url: str) -> TerraformResult:
+        """Replay exact reviewed block removals, then check remaining content."""
+        decision = next((row for row in self.topic.get("documents", ()) if row["url"] == url), None)
+        if (
+            decision is None
+            or decision["disposition"] != "keep"
+            or not decision.get("block_removals")
+            or self._digest(body.encode()) != decision["input_sha256"]
+        ):
+            return self._transform(body, url)
+        if any(
+            not re.fullmatch(r"[0-9a-f]{64}", decision.get(key, ""))
+            for key in ("renewal_binding_sha256", "renewal_validation_sha256")
+        ) or any(decision.get(key) for key in ("media_references", "replacements")):
+            raise ValueError("Terraform block removals lack exact independent review")
+
+        revised = self._remove_blocks(body, decision["block_removals"])
+        if self._digest(revised.encode()) != decision["output_sha256"]:
+            raise ValueError("reviewed Terraform block output changed")
+        checked = self._transform(revised, url)
+        if checked.omit or checked.body != revised or checked.findings:
+            raise ValueError("reviewed Terraform block output requires further curation")
+        return TerraformResult(revised, [{"reason": "reviewed_block_removals"}], [], [])
+
     # Markdown, HCL, reference and media decisions share one ordered pass.
     # pylint: disable-next=too-many-locals,too-many-branches,too-many-statements
-    def transform(self, body: str, url: str) -> TerraformResult:
+    def _transform(self, body: str, url: str) -> TerraformResult:
         original = body
         try:
             body, profile_findings, profile_removed = self._profile(body, url)
