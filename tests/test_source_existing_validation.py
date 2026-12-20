@@ -202,10 +202,7 @@ def test_distinct_currently_validated_outputs_cannot_be_chosen_by_hash_order(cap
         review.check_selection(value, body, results)
 
 
-@pytest.mark.parametrize("failure", [None, "final_unresolved", "final_wrong_binding"])
-def test_final_classification_uses_original_binding_before_current_validation(
-    capture, tmp_path, failure
-):
+def prepare_source_with_final_findings(capture, tmp_path):
     inventory_path = capture / "inventory.json"
     inventory = json.loads(inventory_path.read_bytes())
     item = inventory["documents"][0]
@@ -242,6 +239,16 @@ def test_final_classification_uses_original_binding_before_current_validation(
     journal = prepare_source_selection(
         capture, current, sha(current.read_bytes()), [root], tmp_path / "selection"
     )
+    return original, preserved, saved["binding_sha256"], journal
+
+
+@pytest.mark.parametrize("failure", [None, "final_unresolved", "final_wrong_binding"])
+def test_final_classification_uses_original_binding_before_current_validation(
+    capture, tmp_path, failure
+):
+    original, preserved, original_binding, journal = prepare_source_with_final_findings(
+        capture, tmp_path
+    )
     client = IndependentClient(failure=failure)
     output = tmp_path / "validation"
     if failure is None:
@@ -255,10 +262,10 @@ def test_final_classification_uses_original_binding_before_current_validation(
     calls = {b["text"]["format"]["name"]: b for b in client.calls}
     assert "privacydecision" not in calls
     final_source = json.loads(calls["finalclassification"]["input"][0]["content"][0]["text"])
-    assert final_source["source"]["binding_sha256"] == saved["binding_sha256"]
+    assert final_source["source"]["binding_sha256"] == original_binding
     if failure is None:
         admission = json.loads(calls["admissionvalidation"]["input"][0]["content"][0]["text"])
-        assert admission["binding_sha256"] != saved["binding_sha256"]
+        assert admission["binding_sha256"] != original_binding
     else:
         assert "admissionvalidation" not in calls
     assert original.read_bytes() == preserved
