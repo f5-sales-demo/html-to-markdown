@@ -720,6 +720,30 @@ def remove_dependent_references(
     return remove_blocks(body, rules), sorted(removed)
 
 
+def _replay_reviewed_replacements(
+    topic: str,
+    metadata: dict[str, Any],
+    body: str,
+    policy: CurationPolicy,
+    decision: dict[str, Any],
+) -> str:
+    if any(
+        not re.fullmatch(r"[0-9a-f]{64}", str(decision.get(field, "")))
+        for field in ("renewal_binding_sha256", "renewal_validation_sha256")
+    ):
+        raise ValueError("reviewed replacements lack independent proof")
+    if topic == "legacy-retired":
+        if policy.legacy is not None:
+            legacy = policy.legacy.transform(metadata, body)
+            if legacy.disposition == "keep":
+                return legacy.body
+    elif policy.appstack is not None:
+        appstack = policy.appstack.transform(body, str(metadata["url"]))
+        if not appstack.omit:
+            return appstack.body
+    raise ValueError("reviewed replacements failed retirement checks")
+
+
 def _reviewed_prior_topics(metadata: dict[str, Any], body: str, policy: CurationPolicy) -> str:
     """Replay only exact reviewed earlier stages before checking a later stage guard."""
     current = body
@@ -745,16 +769,12 @@ def _reviewed_prior_topics(metadata: dict[str, Any], body: str, policy: Curation
         ):
             return body
         try:
-            if topic["id"] == "appstack-retired" and decision.get("replacements"):
-                if policy.appstack is None or any(
-                    not re.fullmatch(r"[0-9a-f]{64}", str(decision.get(field, "")))
-                    for field in ("renewal_binding_sha256", "renewal_validation_sha256")
-                ):
-                    raise ValueError("reviewed AppStack replacements lack independent proof")
-                appstack = policy.appstack.transform(current, url)
-                if appstack.omit:
-                    raise ValueError("reviewed AppStack replacements failed retirement checks")
-                revised = appstack.body
+            if topic["id"] in {"legacy-retired", "appstack-retired"} and decision.get(
+                "replacements"
+            ):
+                revised = _replay_reviewed_replacements(
+                    topic["id"], metadata, current, policy, decision
+                )
             else:
                 revised = remove_blocks(current, decision.get("block_removals", []))
                 revised = relocate_references(revised, decision.get("media_references", []))
