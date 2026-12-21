@@ -1,15 +1,17 @@
 """Admission validates a real curation preview while retaining privacy input bytes."""
 
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
 
 from html_to_markdown.content_policy import load_content_policy
-from html_to_markdown.curation import json_bytes
+from html_to_markdown.curation import CurationPolicy, json_bytes, load_curation_policy
 from html_to_markdown.enrichment.analysis import sha
 from html_to_markdown.models import PageMetadata
 from html_to_markdown.render import serialize_document
 from html_to_markdown.source_curation import CurationRequired, preview_curation, record_exception
+from html_to_markdown.source_curation_publisher import bound_publisher_evidence
 
 ARTICLE = "articles/content/my-f5-com/K000123456/index.md"
 
@@ -39,6 +41,7 @@ def test_real_api_preview_retains_upstream_and_original_blank_fields(tmp_path: P
     assert load_content_policy().fallback in first["body"]
     assert "| Optional mapping | |" in first["body"]
     assert first["curation_sha256"] != first["source_files_sha256"]
+    assert "publisher_evidence" not in first
     assert preview_curation(tmp_path, files, ARTICLE) == first
 
 
@@ -94,3 +97,48 @@ def test_new_preview_declares_corrected_metadata_and_original_mode_stays_explici
     assert current["body"] == legacy["body"] and files[ARTICLE] == original
     assert current["source_files_sha256"] == legacy["source_files_sha256"]
     assert current["curation_sha256"] != legacy["curation_sha256"]
+
+
+def test_publisher_evidence_requires_the_exact_curation_audit_and_output() -> None:
+    url = "https://community.f5.com/t/1"
+    body = "Use the supported manual procedure."
+    excerpt = "Create the node with the published manual procedure."
+    evidence = {
+        "review_sha256": "a" * 64,
+        "sources": [
+            {
+                "url": "https://docs.f5.com/distributed-cloud/example/",
+                "captured_sha256": "b" * 64,
+                "excerpts": [{"line": 1, "sha256": sha(excerpt.encode()), "text": excerpt}],
+            }
+        ],
+    }
+    raw = deepcopy(load_curation_policy().raw)
+    topic = next(row for row in raw["topics"] if row["id"] == "terraform-provider-current")
+    profile = {
+        "input_sha256": "c" * 64,
+        "output_sha256": sha(body.encode()),
+        "publisher_evidence": evidence,
+    }
+    topic["profiles"][url] = profile
+    policy = CurationPolicy(raw, sha(json_bytes(raw)))
+    stage = {
+        "topic": topic["id"],
+        "input_sha256": profile["input_sha256"],
+        "output_sha256": profile["output_sha256"],
+    }
+    audit = {
+        "topics": {
+            "policy_sha256": policy.sha256,
+            "documents": [{"url": url, "disposition": "keep", "stages": [stage]}],
+        }
+    }
+    assert bound_publisher_evidence(policy, url, body, audit) == evidence
+    assert bound_publisher_evidence(policy, url, body + " Changed.", audit) is None
+    assert bound_publisher_evidence(policy, url + "2", body, audit) is None
+    stage["input_sha256"] = "d" * 64
+    assert bound_publisher_evidence(policy, url, body, audit) is None
+    stage["input_sha256"] = profile["input_sha256"]
+    evidence["sources"][0]["excerpts"][0]["text"] += " Changed."
+    with pytest.raises(ValueError, match="invalid scoped publisher excerpt provenance"):
+        bound_publisher_evidence(policy, url, body, audit)

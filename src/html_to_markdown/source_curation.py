@@ -13,6 +13,7 @@ from .content_policy import load_content_policy, migrate_content, validate_conte
 from .curation import corpus_digest, json_bytes, load_curation_policy
 from .enrichment.analysis import sha
 from .render import split_document
+from .source_curation_publisher import bound_publisher_evidence
 
 
 class CurationRequired(ValueError):
@@ -110,6 +111,10 @@ def preview_curation(
         }
         if metadata_derivation_version == 2:
             preview["metadata_derivation_version"] = 2
+        if evidence := bound_publisher_evidence(
+            load_curation_policy(), str(metadata.get("url", "")), final_body, audit
+        ):
+            preview["publisher_evidence"] = evidence
         preview["curation_sha256"] = sha(json_bytes(preview))
         _record_preview(output, source_pin, preview)
         _resolve_exception(output, source_pin)
