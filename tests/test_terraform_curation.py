@@ -90,6 +90,42 @@ The route table serves independently managed application subnets.
     assert current.transform(changed, url) == broad.transform(changed, url)
 
 
+@pytest.mark.parametrize("wrong_output", [False, True])
+def test_exact_output_profile_rejects_changed_source_and_output(wrong_output: bool) -> None:
+    obsolete = "[Obsolete example](https://registry.terraform.io/providers/volterraedge/volterra)"
+    replacement = "Use the independently reviewed manual procedure."
+    body = (
+        "# Site configuration\n\n"
+        "Retain the subnet layout so operators can identify which interface connects the site "
+        "to the upstream network and which interface carries application traffic locally. "
+        "Confirm the addresses and routing independently before deployment.\n\n"
+        f"{obsolete}\n"
+    )
+    revised = body.replace(obsolete, replacement)
+    url = BASE + "reviewed-exact-output"
+    raw = copy.deepcopy(load_curation_policy().raw)
+    topic = next(item for item in raw["topics"] if item["id"] == "terraform-provider-current")
+    topic["profiles"][url] = {
+        "input_sha256": digest(body.encode()),
+        "output_sha256": "0" * 64 if wrong_output else digest(revised.encode()),
+        "replace_text": {obsolete: replacement},
+    }
+    active = CurationPolicy(raw, digest(json_bytes(raw))).terraform
+    assert active is not None
+    changed = body.replace("subnet layout", "revised subnet layout")
+    changed_result = active.transform(changed, url)
+    assert replacement not in changed_result.body
+    assert all(finding["reason"] != "reviewed_wording" for finding in changed_result.findings)
+    if wrong_output:
+        with pytest.raises(ValueError, match="reviewed Terraform profile output changed"):
+            active.transform(body, url)
+        return
+    exact_result = active.transform(body, url)
+    assert not exact_result.omit
+    assert exact_result.body == revised
+    assert active.transform(revised, url).body == revised
+
+
 def test_mixed_hcl_preserves_aws_and_quoted_interpolation() -> None:
     body = """# Terraform networking
 

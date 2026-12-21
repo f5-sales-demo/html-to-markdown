@@ -362,7 +362,10 @@ class TerraformFilter:
         profile = self.topic.get("profiles", {}).get(url)
         if profile is None:
             return body, [], []
-        if self._digest(body.encode()) != profile["input_sha256"] and not self._obsolete(body, url):
+        exact_output_required = "output_sha256" in profile
+        if self._digest(body.encode()) != profile["input_sha256"] and (
+            exact_output_required or not self._obsolete(body, url)
+        ):
             return body, [], []
         lines = body.splitlines(keepends=True)
         headings = [block for block in self._blocks(body) if block.kind == "heading"]
@@ -419,6 +422,8 @@ class TerraformFilter:
                 raise ValueError("stale Terraform wording profile")
             body = body.replace(old, new)
             findings.append({"reason": "reviewed_wording", "source": old, "destination": new})
+        if exact_output_required and self._digest(body.encode()) != profile["output_sha256"]:
+            raise ValueError("reviewed Terraform profile output changed")
         return body, findings, removed
 
     def transform(self, body: str, url: str) -> TerraformResult:
