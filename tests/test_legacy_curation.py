@@ -15,6 +15,7 @@ from html_to_markdown.curation import (
     digest,
     json_bytes,
     load_curation_policy,
+    retirement_preflight,
 )
 from html_to_markdown.legacy_curation import LegacyFilter
 from html_to_markdown.models import DiscoveredPage, FetchResult
@@ -118,6 +119,62 @@ def test_mixed_section_review_and_changed_source(tmp_path: Path) -> None:
     # Changed clean output also requires a new review.
     path.write_text(path.read_text() + "\nChanged current step.\n")
     assert curate_topics(tmp_path, policy=policy)["counts"]["omit"] == 1
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [None, "changed_input", "missing_binding", "missing_validation", "changed_output", "retired"],
+)
+def test_retirement_preflight_replays_only_guarded_legacy_replacements(
+    tmp_path: Path, fault: str | None
+) -> None:
+    obsolete = " See Delegated Domains for an obsolete procedure."
+    path = document(tmp_path, "ordered", "# Guide\n\nPreserve current routes." + obsolete + "\n")
+    metadata, original = split_document(path.read_text())
+    expected = original.replace(obsolete, "")
+    raw = copy.deepcopy(load_curation_policy().raw)
+    legacy = next(topic for topic in raw["topics"] if topic["id"] == "legacy-retired")
+    vesctl = next(topic for topic in raw["topics"] if topic["id"] == "vesctl-retired")
+    replacement: dict[str, str | int] = {"source": obsolete, "destination": "", "count": 1}
+    decision = {
+        "url": BASE + "ordered",
+        "disposition": "keep",
+        "source_sha256": LegacyFilter.source_digest(metadata, original),
+        "input_sha256": digest(original.encode()),
+        "output_sha256": digest(expected.encode()),
+        "replacements": [replacement],
+        "renewal_binding_sha256": "a" * 64,
+        "renewal_validation_sha256": "b" * 64,
+    }
+    legacy["documents"].append(decision)
+    vesctl["documents"].append(
+        {
+            "url": BASE + "ordered",
+            "disposition": "keep",
+            "input_sha256": digest(expected.encode()),
+            "output_sha256": digest(expected.encode()),
+            "source_sha256": "c" * 64,
+        }
+    )
+    if fault == "changed_input":
+        original += "Additional context.\n"
+    elif fault in {"missing_binding", "missing_validation"}:
+        decision.pop("renewal_" + fault.removeprefix("missing_") + "_sha256")
+    elif fault == "changed_output":
+        decision["output_sha256"] = "0" * 64
+    elif fault == "retired":
+        replacement["destination"] = " Continue using Delegated Domains."
+        decision["output_sha256"] = digest(
+            original.replace(obsolete, " Continue using Delegated Domains.").encode()
+        )
+
+    policy = CurationPolicy(raw, digest(json_bytes(raw)))
+    _, results, _ = retirement_preflight(tmp_path, [(path, metadata, original)], policy)
+    if fault is None:
+        assert not results[path].omit
+        assert results[path].body == expected
+    else:
+        assert results[path].omit
 
 
 def test_original_dependency_survives_other_filter_erasure(tmp_path: Path) -> None:
