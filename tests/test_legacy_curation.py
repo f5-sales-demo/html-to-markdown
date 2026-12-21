@@ -135,13 +135,14 @@ def test_retirement_preflight_replays_only_guarded_legacy_replacements(
     raw = copy.deepcopy(load_curation_policy().raw)
     legacy = next(topic for topic in raw["topics"] if topic["id"] == "legacy-retired")
     vesctl = next(topic for topic in raw["topics"] if topic["id"] == "vesctl-retired")
+    replacement: dict[str, str | int] = {"source": obsolete, "destination": "", "count": 1}
     decision = {
         "url": BASE + "ordered",
         "disposition": "keep",
         "source_sha256": LegacyFilter.source_digest(metadata, original),
         "input_sha256": digest(original.encode()),
         "output_sha256": digest(expected.encode()),
-        "replacements": [{"source": obsolete, "destination": "", "count": 1}],
+        "replacements": [replacement],
         "renewal_binding_sha256": "a" * 64,
         "renewal_validation_sha256": "b" * 64,
     }
@@ -162,7 +163,7 @@ def test_retirement_preflight_replays_only_guarded_legacy_replacements(
     elif fault == "changed_output":
         decision["output_sha256"] = "0" * 64
     elif fault == "retired":
-        decision["replacements"][0]["destination"] = " Continue using Delegated Domains."
+        replacement["destination"] = " Continue using Delegated Domains."
         decision["output_sha256"] = digest(
             original.replace(obsolete, " Continue using Delegated Domains.").encode()
         )
