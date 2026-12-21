@@ -1108,6 +1108,7 @@ def curate_topics(
                         dependency_changed = True
     excluded.update(legacy_excluded)
     excluded.update(retirement_excluded)
+    omitted_canonical_urls: set[str] = set()
     for path, metadata, body in originals:
         url = canonical(str(metadata.get("canonical_url") or metadata["url"]))
         candidate = active.sms_candidate(
@@ -1386,10 +1387,19 @@ def curate_topics(
             "finding": finding,
         }
         if finding["disposition"] != "keep":
-            excluded.add(url)
-            excluded.add(canonical(str(metadata["url"])))
+            authored_url = canonical(source_key)
+            excluded.add(authored_url)
+            omitted_canonical_urls.add(url)
             if original_match or finding.get("vesctl"):
-                retirement_excluded.update({url, canonical(str(metadata["url"]))})
+                retirement_excluded.update({url, authored_url})
+                excluded.add(url)
+    # A failed alias must not block the independently retained canonical article.
+    retained_canonical_urls = {
+        plan["finding"]["url"]
+        for url, plan in plans.items()
+        if plan["finding"]["disposition"] == "keep" and canonical(url) == plan["finding"]["url"]
+    }
+    excluded.update(omitted_canonical_urls - retained_canonical_urls)
     changed = True
     while changed:
         changed = False
@@ -1478,10 +1488,12 @@ def curate_topics(
             if dependencies:
                 finding["disposition"] = "omit"
                 finding["findings"].append({"unresolved_dependencies": sorted(set(dependencies))})
-                excluded.add(url)
-                excluded.add(canonical(str(plan["metadata"]["url"])))
+                authored_url = canonical(str(plan["metadata"]["url"]))
+                excluded.add(authored_url)
+                if url not in retained_canonical_urls or retirement_dependencies:
+                    excluded.add(url)
                 if retirement_dependencies:
-                    retirement_excluded.update({url, canonical(str(plan["metadata"]["url"]))})
+                    retirement_excluded.update({url, authored_url})
                 changed = True
     referenced_assets = {
         (plan["path"].parent / match.group()).resolve()

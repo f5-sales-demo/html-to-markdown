@@ -459,6 +459,44 @@ def test_appstack_dependency_closure_removes_optional_link(tmp_path: Path) -> No
     assert "Verify the Mesh tunnel" in body
 
 
+@pytest.mark.parametrize("canonical_state", ["retained", "absent", "cascade", "retired"])
+def test_omitted_alias_only_blocks_an_unavailable_canonical(
+    tmp_path: Path, canonical_state: str
+) -> None:
+    alias = document(tmp_path, "historical-guide", "# Empty guide")
+    metadata, original = split_document(alias.read_text())
+    metadata["canonical_url"] = BASE + "canonical-guide"
+    alias.write_text(serialize_document(PageMetadata.model_validate(metadata), original))
+    if canonical_state == "retained":
+        document(tmp_path, "canonical-guide", "# Mesh routing\n\nKeep the current route.")
+    elif canonical_state == "cascade":
+        document(tmp_path, "empty-guide", "# Empty")
+        document(tmp_path, "canonical-guide", "# Routing\n\n- [Required guide](empty-guide)")
+    elif canonical_state == "retired":
+        document(tmp_path, "canonical-guide", "# Routing\n\nConfigure the route with vesctl.")
+    incoming = document(
+        tmp_path,
+        "incoming-guide",
+        "# Mesh routing\n\nKeep the current route.\n\n"
+        "- [Canonical guide](canonical-guide)\n"
+        "- [Historical guide](historical-guide)\n",
+    )
+
+    curate_topics(tmp_path)
+
+    assert not alias.exists()
+    assert (alias.parent.parent / "canonical-guide/index.md").exists() == (
+        canonical_state == "retained"
+    )
+    if canonical_state == "retired":
+        assert not incoming.exists()
+        return
+    _, body = split_document(incoming.read_text())
+    assert "[Historical guide]" not in body
+    assert ("[Canonical guide]" in body) == (canonical_state == "retained")
+    assert "Keep the current route." in body
+
+
 def test_appstack_media_decisions_are_page_scoped() -> None:
     sha = "a" * 64
     raw = registry(media=[{"sha256": sha, "disposition": "remove"}])
