@@ -103,13 +103,14 @@ def test_publisher_evidence_requires_the_exact_curation_audit_and_output() -> No
     url = "https://community.f5.com/t/1"
     body = "Use the supported manual procedure."
     excerpt = "Create the node with the published manual procedure."
+    line = {"line": 1, "sha256": sha(excerpt.encode()), "text": excerpt}
     evidence = {
         "review_sha256": "a" * 64,
         "sources": [
             {
                 "url": "https://docs.f5.com/distributed-cloud/example/",
                 "captured_sha256": "b" * 64,
-                "excerpts": [{"line": 1, "sha256": sha(excerpt.encode()), "text": excerpt}],
+                "excerpts": [line],
             }
         ],
     }
@@ -139,6 +140,6 @@ def test_publisher_evidence_requires_the_exact_curation_audit_and_output() -> No
     stage["input_sha256"] = "d" * 64
     assert bound_publisher_evidence(policy, url, body, audit) is None
     stage["input_sha256"] = profile["input_sha256"]
-    evidence["sources"][0]["excerpts"][0]["text"] += " Changed."
+    line["text"] = excerpt + " Changed."
     with pytest.raises(ValueError, match="invalid scoped publisher excerpt provenance"):
         bound_publisher_evidence(policy, url, body, audit)
