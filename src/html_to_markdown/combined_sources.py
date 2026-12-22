@@ -12,7 +12,7 @@ from .content_policy import load_content_policy, migrate_content, validate_conte
 from .curation import canonical, corpus_digest, json_bytes, load_curation_policy
 from .enrichment.analysis import sha
 from .enrichment.engine import import_state
-from .metadata import enrich_snapshot
+from .metadata import MetadataPolicy, enrich_snapshot, load_metadata_policy
 from .package import RELEASE_ASSET_NAMES, build_manifest, write_release
 from .quality import write_quality_reports
 from .refresh import _copy_article, _verified_baseline
@@ -21,6 +21,10 @@ from .source_inputs import verify_source
 from .state import StateStore
 from .urls import SOURCE_ROOTS
 from .validation import validate_snapshot
+
+
+def _publication_metadata_digest(policy: MetadataPolicy) -> str:
+    return sha(json_bytes(policy.model_dump(mode="json")))
 
 
 def _content_files(root: Path) -> dict[str, bytes]:
@@ -276,7 +280,8 @@ def combine_sources(
                         meta["url"],
                     ),
                 )
-        enrich_snapshot(output, store)
+        metadata_policy = load_metadata_policy()
+        enrich_snapshot(output, store, metadata_policy)
         current = _content_files(output)
         choices = {path: choice for path, choice in choices.items() if path in current}
         state = {
@@ -288,6 +293,7 @@ def combine_sources(
             "selected_sha256": corpus_digest(selected),
             "curation_policy_sha256": load_curation_policy().sha256,
             "api_policy_sha256": load_content_policy().policy_digest,
+            "publication_metadata_policy_sha256": _publication_metadata_digest(metadata_policy),
             "sources": sources,
             "documents": choices,
             "aliases": aliases,
@@ -304,6 +310,40 @@ def combine_sources(
         store.close()
     verify_combined(output)
     return state
+
+
+def _replay_publication_metadata(replay: Path, baseline_manifest: bytes, pin: str) -> None:
+    policy = load_metadata_policy()
+    if pin != _publication_metadata_digest(policy):
+        raise ValueError("combined publication metadata policy changed")
+    (replay / "manifest.json").write_bytes(baseline_manifest)
+    store = StateStore(replay / "state.sqlite")
+    try:
+        import_state(replay, store)
+        enrich_snapshot(replay, store, policy)
+    finally:
+        store.close()
+
+
+def _verify_publication_projection(
+    expected: dict[str, bytes], actual: dict[str, bytes], publication_metadata: bool
+) -> None:
+    if publication_metadata:
+        if expected != actual:
+            raise ValueError(
+                "combined body, media or publication metadata differs from its exact replay"
+            )
+        return
+    if expected.keys() != actual.keys():
+        raise ValueError("combined curation inventory changed")
+    for path, data in expected.items():
+        if path.endswith("/index.md"):
+            a_meta, a_body = split_document(data.decode())
+            b_meta, b_body = split_document(actual[path].decode())
+            if a_body != b_body or a_meta.get("description") != b_meta.get("description"):
+                raise ValueError("combined body or description changed")
+        elif data != actual[path]:
+            raise ValueError("combined source media changed")
 
 
 def verify_combined(output: Path) -> dict[str, Any]:
@@ -362,18 +402,13 @@ def verify_combined(output: Path) -> dict[str, Any]:
         _write_files(replay, _content_files(selected))
         migrate_content(replay)
         validate_content_policy(replay)
-        expected = _content_files(replay)
+        publication_metadata = "publication_metadata_policy_sha256" in state
+        if publication_metadata:
+            _replay_publication_metadata(
+                replay, published["manifest.json"], state["publication_metadata_policy_sha256"]
+            )
         actual = _content_files(output)
-        if expected.keys() != actual.keys():
-            raise ValueError("combined curation inventory changed")
-        for path, data in expected.items():
-            if path.endswith("/index.md"):
-                a_meta, a_body = split_document(data.decode())
-                b_meta, b_body = split_document(actual[path].decode())
-                if a_body != b_body or a_meta.get("description") != b_meta.get("description"):
-                    raise ValueError("combined body or description changed")
-            elif data != actual[path]:
-                raise ValueError("combined source media changed")
-    if {path: sha(data) for path, data in _content_files(output).items()} != state["files"]:
+        _verify_publication_projection(_content_files(replay), actual, publication_metadata)
+    if {path: sha(data) for path, data in actual.items()} != state["files"]:
         raise ValueError("combined final metadata or assets changed")
     return dict(state)

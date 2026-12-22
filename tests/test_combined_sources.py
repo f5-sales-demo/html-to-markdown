@@ -62,8 +62,21 @@ def test_source_admission_is_sealed_and_replayed_before_combining(
     manifest = json.loads((output / "manifest.json").read_bytes())
     assert manifest["schema_version"] == 2
     assert manifest["refresh"]["refreshed_sources"] == ["my-f5-com"]
-    article = output / "content/my-f5-com/K000123456/index.md"
-    article.write_text(article.read_text().replace("30 seconds", "40 seconds"))
+    relative = "content/my-f5-com/K000123456/index.md"
+    article = output / relative
+    original = article.read_text()
+    metadata, body = split_document(original)
+    metadata["title"] += " tampered"
+    article.write_text(serialize_document(PageMetadata.model_validate(metadata), body))
+    marker = output / "refresh-state.json"
+    original_marker = marker.read_bytes()
+    altered_state = json.loads(original_marker)
+    altered_state["files"][relative] = sha(article.read_bytes())
+    marker.write_bytes(json_bytes(altered_state))
+    with pytest.raises(ValueError, match="publication metadata differs from its exact replay"):
+        verify_combined(output)
+    marker.write_bytes(original_marker)
+    article.write_text(original.replace("30 seconds", "40 seconds"))
     with pytest.raises(ValueError, match="body|metadata|inventory"):
         verify_combined(output)
 
