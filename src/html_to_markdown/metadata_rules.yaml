@@ -115,6 +115,36 @@ classification_rules:
     product: multi-cloud-networking
     content_type: solution_overview
     task_type: concept
+  - source_id: www-f5-com
+    path_prefix: /go/report/secureiqlab-cloud-waap-v5-cyberrisk-validation-comparative-report
+    product: null
+    content_type: reference
+    task_type: reference
+  - source_id: www-f5-com
+    path_prefix: /industries/retail-and-ecommerce
+    product: null
+    content_type: solution_overview
+    task_type: concept
+  - source_id: www-f5-com
+    path_prefix: /resources/articles/securing-agentic-commerce
+    product: null
+    content_type: concept
+    task_type: concept
+  - source_id: www-f5-com
+    path_prefix: /resources/solution-guides/how-to-secure-apis-and-third-party-integrations-solution-overview
+    product: null
+    content_type: solution_overview
+    task_type: concept
+  - source_id: www-f5-com
+    path_prefix: /resources/solution-guides/virtual-patching-for-runtime-protection-and-risk-reduction
+    product: null
+    content_type: solution_overview
+    task_type: concept
+  - source_id: www-f5-com
+    path_prefix: /resources/solution-guides/psd2-security-customer-authentication-solution-overview
+    product: null
+    content_type: solution_overview
+    task_type: concept
 task_path_rules:
   - source_id: docs-cloud-f5-com
     path_marker: /concepts/

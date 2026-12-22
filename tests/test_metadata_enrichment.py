@@ -319,3 +319,19 @@ def test_reviewed_docs_canonical_alias_survives_publication_metadata(
     related, _ = split_document(second.read_text())
     assert related["related_documents"][0]["canonical_url"] == canonical
     assert related["related_documents"][0]["stable_path"] == legacy_slug
+
+
+def test_exact_www_reference_and_solution_routes_have_reviewed_classifications() -> None:
+    policy = load_metadata_policy()
+    report = classify_metadata(
+        policy,
+        "www-f5-com",
+        "https://www.f5.com/go/report/secureiqlab-cloud-waap-v5-cyberrisk-validation-comparative-report",
+    )
+    assert (report.content_type, report.task_type) == ("reference", "reference")
+    overview = classify_metadata(
+        policy, "www-f5-com", "https://www.f5.com/industries/retail-and-ecommerce"
+    )
+    assert (overview.content_type, overview.task_type) == ("solution_overview", "concept")
+    with pytest.raises(ValueError, match="no reviewed classification rule"):
+        classify_metadata(policy, "www-f5-com", "https://www.f5.com/go/report/unreviewed")
