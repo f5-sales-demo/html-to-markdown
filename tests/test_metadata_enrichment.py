@@ -317,8 +317,9 @@ def test_reviewed_docs_canonical_alias_survives_publication_metadata(
     assert rendered["url"] == legacy and rendered["canonical_url"] == canonical
     assert body == "# Guide\n\nRead the verified procedure.\n"
     related, _ = split_document(second.read_text())
-    assert related["related_documents"][0]["canonical_url"] == canonical
-    assert related["related_documents"][0]["stable_path"] == legacy_slug
+    relationship = PageMetadata.model_validate(related).related_documents[0]
+    assert relationship.canonical_url == canonical
+    assert relationship.stable_path == legacy_slug
 
 
 def test_exact_www_reference_and_solution_routes_have_reviewed_classifications() -> None:

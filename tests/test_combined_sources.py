@@ -66,7 +66,9 @@ def test_source_admission_is_sealed_and_replayed_before_combining(
     article = output / relative
     original = article.read_text()
     metadata, body = split_document(original)
-    metadata["title"] += " tampered"
+    title = metadata["title"]
+    assert isinstance(title, str)
+    metadata["title"] = title + " tampered"
     article.write_text(serialize_document(PageMetadata.model_validate(metadata), body))
     marker = output / "refresh-state.json"
     original_marker = marker.read_bytes()
