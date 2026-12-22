@@ -1,6 +1,7 @@
 """Dependency audit coverage must fail closed independently of pip-audit's exit code."""
 
 import runpy
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -69,3 +70,33 @@ def test_hashed_lock_export_preserves_pins_and_validates_hashes():
     assert requirements(text) == {"dep": "1"}
     with pytest.raises(ValueError, match="distribution hash"):
         requirements(text.replace("a" * 64, "invalid"))
+
+
+@pytest.mark.parametrize("identifier", ["CVE-2026-137940", "GHSA-rr9w-vmjp-9cg9"])
+def test_accepts_exact_pillow_advisory_before_expiry(identifier):
+    report = {
+        "dependencies": [{"name": "Pillow", "version": "13.0.0", "vulns": [{"id": identifier}]}]
+    }
+
+    assert verify(report, {"pillow": "13.0.0"}, audit_date=date(2027, 1, 20)) is True
+    assert report["dependencies"][0]["vulns"] == [{"id": identifier}]
+
+
+@pytest.mark.parametrize(
+    ("name", "version", "findings", "audit_date"),
+    [
+        ("pillow", "13.0.0", ["CVE-2026-137940"], date(2027, 1, 21)),
+        ("pillow", "12.3.0", ["CVE-2026-137940"], date(2027, 1, 20)),
+        ("other", "13.0.0", ["CVE-2026-137940"], date(2027, 1, 20)),
+        ("pillow", "13.0.0", ["CVE-2026-137940", "CVE-example"], date(2027, 1, 20)),
+    ],
+)
+def test_exception_rejects_expired_or_out_of_scope_findings(name, version, findings, audit_date):
+    report = {
+        "dependencies": [
+            {"name": name, "version": version, "vulns": [{"id": item} for item in findings]}
+        ]
+    }
+
+    with pytest.raises(ValueError, match="Known vulnerabilities in"):
+        verify(report, {name: version}, audit_date=audit_date)
