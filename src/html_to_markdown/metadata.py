@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from .models import ContentType, Lifecycle, PageMetadata, PageStatus, RelatedDocument, TaskType
 from .render import serialize_document, split_document
 from .state import StateStore
-from .urls import canonicalize_url, infer_source, validate_source_url
+from .urls import infer_source, validate_canonical_source_url, validate_source_url
 
 
 class ClassificationRule(BaseModel):
@@ -245,19 +245,23 @@ def rebuild_metadata(output: Path, store: StateStore, policy: MetadataPolicy | N
         curated.setdefault(relationship.source_url, set()).add(relationship.target_url)
 
     canonical_groups: dict[str, list[str]] = {}
+    canonical_by_url: dict[str, str] = {}
+    classifications: dict[str, ClassificationRule] = {}
     for url, (_, metadata, _, _) in sorted(documents.items()):
-        canonical = validate_source_url(metadata.source_id, metadata.canonical_url or url)
+        canonical = validate_canonical_source_url(
+            metadata.source_id, url, metadata.canonical_url or url
+        )
         canonical_groups.setdefault(canonical, []).append(url)
+        canonical_by_url[url] = canonical
+        # Cross-host canonical aliases keep the source's established taxonomy.
+        classification_url = (
+            canonical if urlsplit(canonical).hostname == urlsplit(url).hostname else url
+        )
+        classifications[url] = classify_metadata(
+            active_policy, metadata.source_id, classification_url
+        )
     canonical_documents = {
         canonical: urls[0] for canonical, urls in canonical_groups.items() if len(urls) == 1
-    }
-    classifications = {
-        url: classify_metadata(
-            active_policy,
-            metadata.source_id,
-            validate_source_url(metadata.source_id, metadata.canonical_url or url),
-        )
-        for url, (_, metadata, _, _) in documents.items()
     }
     for override in active_policy.overrides:
         if override.url not in canonical_documents:
@@ -277,13 +281,13 @@ def rebuild_metadata(output: Path, store: StateStore, policy: MetadataPolicy | N
     enriched: dict[str, PageMetadata] = {}
     for url, (_, metadata, _, row) in documents.items():
         rule = classifications[url]
-        canonical_url = validate_source_url(metadata.source_id, metadata.canonical_url or url)
+        canonical_url = canonical_by_url[url]
         document_override = overrides.get(canonical_url)
         metadata.metadata_schema = 1
         metadata.product = rule.product
         metadata.content_type = rule.content_type
         metadata.task_type = rule.task_type
-        metadata.canonical_url = canonicalize_url(canonical_url)
+        metadata.canonical_url = canonical_url
         metadata.last_updated = (
             normalize_source_date(metadata.modification_date)
             or normalize_source_date(str(row["source_last_modified"] or ""))
@@ -317,6 +321,11 @@ def rebuild_metadata(output: Path, store: StateStore, policy: MetadataPolicy | N
                 )
             except ValueError:
                 continue
+            if canonical_target is None:
+                # Only canonical URLs verified for this snapshot may resolve a cross-host link.
+                exact = target_url.removesuffix("/")
+                if exact in canonical_documents:
+                    canonical_target = exact
             target_key = canonical_documents.get(canonical_target or "")
             if canonical_target in enriched:
                 redirected = enriched[canonical_target].canonical_url or canonical_target

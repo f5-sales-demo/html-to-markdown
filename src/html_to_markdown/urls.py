@@ -15,6 +15,17 @@ SOURCE_ROOTS = {
     "www-f5-com": "https://www.f5.com/products/distributed-cloud-services",
 }
 
+# These publisher-declared identities already occur in independently reviewed inputs.
+# They are valid publication metadata only; discovery stays on SOURCE_ROOTS.
+_DOCS_CANONICAL_ALIASES = {
+    "https://docs.cloud.f5.com/docs-v2/bot-defense/how-tos/device-intelligence": (
+        "https://docs.f5.com/distributed-cloud/how-to/device-intel/device-intelligence"
+    ),
+    "https://docs.cloud.f5.com/docs-v2/reference/api-ref": (
+        "https://docs.f5.com/distributed-cloud/reference/api-ref"
+    ),
+}
+
 WWW_F5_SOLUTION_URLS = frozenset(
     {
         "https://www.f5.com/solutions/web-app-and-api-protection",
@@ -99,6 +110,15 @@ def validate_source_url(source_id: str, url: str) -> str:
     if value.path != root_path and not value.path.startswith(f"{root_path}/"):
         raise AllowlistError(f"URL path is outside {root_path}: {url}")
     return canonical
+
+
+def validate_canonical_source_url(source_id: str, source_url: str, canonical_url: str) -> str:
+    """Validate an ordinary canonical URL or an exact reviewed publisher alias."""
+    if source_id == "docs-cloud-f5-com":
+        alias = _DOCS_CANONICAL_ALIASES.get(source_url.removesuffix("/"))
+        if alias is not None and canonical_url in {alias, alias + "/"}:
+            return alias
+    return validate_source_url(source_id, canonical_url)
 
 
 def infer_source(url: str) -> str | None:

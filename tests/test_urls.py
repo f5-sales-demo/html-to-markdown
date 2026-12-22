@@ -5,6 +5,7 @@ from html_to_markdown.urls import (
     canonicalize_url,
     stable_path,
     validate_asset_url,
+    validate_canonical_source_url,
     validate_source_url,
 )
 
@@ -47,3 +48,21 @@ def test_devcentral_media_bucket_is_accepted_only_as_an_https_asset() -> None:
     ]:
         with pytest.raises(AllowlistError):
             validate_asset_url(rejected)
+
+
+def test_verified_publisher_alias_does_not_widen_capture_or_scope() -> None:
+    source = "docs-cloud-f5-com"
+    legacy = "https://docs.cloud.f5.com/docs-v2/bot-defense/how-tos/device-intelligence"
+    canonical = "https://docs.f5.com/distributed-cloud/how-to/device-intel/device-intelligence"
+    assert validate_canonical_source_url(source, legacy, canonical + "/") == canonical
+    with pytest.raises(AllowlistError):
+        validate_source_url(source, canonical)
+    for wrong_legacy, wrong_canonical in (
+        (legacy + "/nearby", canonical),
+        (legacy, canonical + "?account=x"),
+        (legacy, canonical + "#related"),
+        (legacy, canonical.replace("https://", "https://other@")),
+        (legacy.replace("https://", "https://other@"), canonical),
+    ):
+        with pytest.raises(AllowlistError):
+            validate_canonical_source_url(source, wrong_legacy, wrong_canonical)

@@ -10,7 +10,7 @@ from .errors import AllowlistError, PublicationBlockedError, ValidationError
 from .models import Lifecycle, PageMetadata
 from .render import content_hash, split_document
 from .state import StateStore
-from .urls import validate_source_url
+from .urls import validate_canonical_source_url
 
 REQUIRED_FIELDS = (
     "sourceId",
@@ -65,7 +65,9 @@ def validate_enriched_metadata(
         errors.append(f"{label}: canonical_url is required")
     else:
         try:
-            canonical = validate_source_url(parsed.source_id, parsed.canonical_url)
+            canonical = validate_canonical_source_url(
+                parsed.source_id, parsed.url, parsed.canonical_url
+            )
             if canonical != parsed.canonical_url:
                 errors.append(f"{label}: canonical_url is not normalized")
         except (AllowlistError, ValueError) as error:

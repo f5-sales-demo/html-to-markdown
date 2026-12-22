@@ -266,3 +266,56 @@ def test_policy_file_is_deterministically_serializable() -> None:
     loaded = load_metadata_policy()
     encoded = json.dumps(loaded.model_dump(mode="json"), sort_keys=True)
     assert json.loads(encoded)["schema_version"] == 1
+
+
+@pytest.mark.parametrize(
+    ("legacy_slug", "publisher_path"),
+    [
+        ("bot-defense/how-tos/device-intelligence", "how-to/device-intel/device-intelligence"),
+        ("reference/api-ref", "reference/api-ref"),
+    ],
+)
+def test_reviewed_docs_canonical_alias_survives_publication_metadata(
+    tmp_path: Path, legacy_slug: str, publisher_path: str
+) -> None:
+    output = tmp_path / "snapshot"
+    source = "docs-cloud-f5-com"
+    legacy = f"{DOCS_ROOT}/{legacy_slug}"
+    canonical = f"https://docs.f5.com/distributed-cloud/{publisher_path}"
+    peer_url = f"{DOCS_ROOT}/platform/overview"
+    original = PageMetadata(
+        sourceId=source,
+        title="Verified documentation",
+        slug=legacy_slug.rsplit("/", 1)[-1],
+        url=legacy,
+        canonical_url=canonical + "/",
+        category="documentation",
+    )
+    peer = PageMetadata(
+        sourceId=source,
+        title="Related guide",
+        slug="overview",
+        url=peer_url,
+        category="documentation",
+    )
+    first = write_document(
+        output, source, legacy_slug, original, "# Guide\n\nRead the verified procedure.\n"
+    )
+    second = write_document(
+        output, source, "platform/overview", peer, "# Overview\n\nSee the guide.\n"
+    )
+    store = StateStore(output / "state.sqlite")
+    try:
+        add_document(store, legacy, source, first, output)
+        add_document(store, peer_url, source, second, output)
+        store.replace_candidate_links(peer_url, [canonical + "/"])
+        enrich_snapshot(output, store, policy())
+        validate_snapshot(output, store)
+    finally:
+        store.close()
+    rendered, body = split_document(first.read_text())
+    assert rendered["url"] == legacy and rendered["canonical_url"] == canonical
+    assert body == "# Guide\n\nRead the verified procedure.\n"
+    related, _ = split_document(second.read_text())
+    assert related["related_documents"][0]["canonical_url"] == canonical
+    assert related["related_documents"][0]["stable_path"] == legacy_slug
