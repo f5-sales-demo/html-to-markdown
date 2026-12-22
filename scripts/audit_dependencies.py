@@ -9,11 +9,19 @@ import re
 import subprocess
 import sys
 import tempfile
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
+
+# Temporary risk acceptance for workflow reconciliation in issue #613.
+# Pillow 13.0.0 is the latest stable release and the pipeline does not use ImageMath.
+PILLOW_ADVISORY = "CVE-2026-137940"
+PILLOW_ADVISORY_IDS = {PILLOW_ADVISORY, "GHSA-rr9w-vmjp-9cg9"}
+PILLOW_VERSION = "13.0.0"
+PILLOW_EXCEPTION_EXPIRES = date(2027, 1, 21)
 
 
 def active_requirements(text: str) -> dict[str, str]:
@@ -40,8 +48,10 @@ def active_requirements(text: str) -> dict[str, str]:
     return result
 
 
-def verify_report(report: Any, expected: dict[str, str]) -> None:
-    """Skipped, missing, unexpected, duplicate and vulnerable entries all fail."""
+def verify_report(report: Any, expected: dict[str, str], *, audit_date: date | None = None) -> bool:
+    """Validate complete coverage and report whether the Pillow exception applies."""
+    today = audit_date if audit_date is not None else datetime.now(UTC).date()
+    accepted = False
     if not isinstance(report, dict) or not isinstance(report.get("dependencies"), list):
         raise ValueError("Invalid dependency audit report")
     actual: dict[str, str] = {}
@@ -57,12 +67,23 @@ def verify_report(report: Any, expected: dict[str, str]) -> None:
         actual[name] = entry["version"]
         if not isinstance(entry.get("vulns"), list):
             raise ValueError("Dependency audit is missing vulnerability evidence")
-        if entry["vulns"]:
-            vulnerable.append(name)
+        for finding in entry["vulns"]:
+            if not isinstance(finding, dict) or not isinstance(finding.get("id"), str):
+                raise ValueError("Dependency audit is missing a vulnerability identifier")
+            if (
+                name == "pillow"
+                and entry["version"] == PILLOW_VERSION
+                and finding["id"] in PILLOW_ADVISORY_IDS
+                and today < PILLOW_EXCEPTION_EXPIRES
+            ):
+                accepted = True
+            else:
+                vulnerable.append(name)
     if actual != expected:
         raise ValueError("Dependency audit coverage differs from the active locked pins")
     if vulnerable:
-        raise ValueError("Known vulnerabilities in: " + ", ".join(sorted(vulnerable)))
+        raise ValueError("Known vulnerabilities in: " + ", ".join(sorted(set(vulnerable))))
+    return accepted
 
 
 def main() -> int:
@@ -115,7 +136,7 @@ def main() -> int:
                 check=False,
             )
             report = json.loads(report_path.read_bytes())
-        receipt = {
+        receipt: dict[str, Any] = {
             "schema_version": 1,
             "lock_sha256": hashlib.sha256((root / "uv.lock").read_bytes()).hexdigest(),
             "requirements_sha256": hashlib.sha256(export.stdout.encode()).hexdigest(),
@@ -125,16 +146,29 @@ def main() -> int:
             "audit": report,
             "audit_exit_code": audit.returncode,
         }
-        if args.output:
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(json.dumps(receipt, sort_keys=True, indent=2) + "\n")
-        verify_report(report, expected)
-        if audit.returncode:
-            raise ValueError("Dependency audit command failed")
-        print(
-            f"Audited {len(expected)} locked dependencies; "
-            "no known vulnerabilities or skipped dependencies."
-        )
+        try:
+            accepted = verify_report(report, expected)
+            # pip-audit returns 1 for findings even if the wrapper accepts them.
+            if audit.returncode != int(accepted):
+                raise ValueError("Dependency audit command failed")
+            if accepted:
+                receipt["accepted_vulnerability"] = {
+                    "package": "pillow",
+                    "version": PILLOW_VERSION,
+                    "advisory": PILLOW_ADVISORY,
+                    "expires_on_utc": PILLOW_EXCEPTION_EXPIRES.isoformat(),
+                }
+        finally:
+            if args.output:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                args.output.write_text(json.dumps(receipt, sort_keys=True, indent=2) + "\n")
+        if accepted:
+            print(
+                f"Dependency audit exception for Pillow {PILLOW_VERSION} and {PILLOW_ADVISORY} "
+                f"expires on {PILLOW_EXCEPTION_EXPIRES.isoformat()} UTC.",
+                file=sys.stderr,
+            )
+        print(f"Audited {len(expected)} locked dependencies.")
         return 0
     except (ValueError, OSError, subprocess.CalledProcessError) as failure:
         print("Dependency audit failed: " + str(failure), file=sys.stderr)
