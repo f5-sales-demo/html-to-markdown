@@ -56,9 +56,12 @@ uv run --with pylint==4.0.6 pylint --rcfile=.python-lint src/html_to_markdown/me
 The dependency audit exports all runtime and development dependencies from `uv.lock`
 with exact versions and distribution hashes, applies platform markers, and requires
 one complete audit result per active dependency. It runs pip-audit with the invoking
-Python interpreter and preserves existing project environments without synchronization. Skipped, missing or vulnerable
-dependencies fail the check. The local project is checked by the source security
-tools above; it is not queried as a third-party PyPI package.
+Python interpreter and preserves existing project environments without synchronization.
+Skipped or missing dependencies and known vulnerabilities fail the check. The
+Pillow 13.0.0 exception applies solely to CVE-2026-137940 and expires on January 21,
+2027 UTC. CI reports the accepted finding and the audit receipt retains the full
+result. Remove the exception when the project adopts a patched release. The local
+project is checked by the source security tools above and excluded from the PyPI audit.
 
 Verify downloaded release artifacts before inspecting or extracting them:
 
