@@ -1,7 +1,7 @@
 {
   "catalog": {
     "path": "api_destination_catalog.json.gz",
-    "sha256": "ccf688ebacd74197e862d8c709b35d590fa88f9e82db1a423f8241d5638f0ec4"
+    "sha256": "d53f4fcf79fa7eabd8f6e5139da2ea96b77e9395e40056f1482df9b2d5e309ac"
   },
   "exclusions": [
     "https://docs.cloud.f5.com/docs-v2/api",
