@@ -50,13 +50,12 @@ def test_devcentral_media_bucket_is_accepted_only_as_an_https_asset() -> None:
             validate_asset_url(rejected)
 
 
-def test_verified_publisher_alias_does_not_widen_capture_or_scope() -> None:
+def test_verified_publisher_alias_and_migrated_capture_preserve_identity_scope() -> None:
     source = "docs-cloud-f5-com"
     legacy = "https://docs.cloud.f5.com/docs-v2/bot-defense/how-tos/device-intelligence"
     canonical = "https://docs.f5.com/distributed-cloud/how-to/device-intel/device-intelligence"
     assert validate_canonical_source_url(source, legacy, canonical + "/") == canonical
-    with pytest.raises(AllowlistError):
-        validate_source_url(source, canonical)
+    assert validate_source_url(source, canonical) == canonical
     for wrong_legacy, wrong_canonical in (
         (legacy + "/nearby", canonical),
         (legacy, canonical + "?account=x"),

@@ -1,6 +1,6 @@
 # html-to-markdown
 
-Deterministic, resumable HTML-to-Markdown snapshots of F5 Distributed Cloud documentation at `docs.cloud.f5.com/docs-v2`, support articles at `my.f5.com/manage/s`, reviewed product and solution pages at `www.f5.com`, and Distributed Cloud articles at `community.f5.com`.
+Deterministic, resumable HTML-to-Markdown snapshots of F5 Distributed Cloud documentation at `docs.f5.com/distributed-cloud/`, support articles at `my.f5.com/manage/s`, reviewed product and solution pages at `www.f5.com`, and Distributed Cloud articles at `community.f5.com`.
 
 The Python 3.12 application shares fetching, normalization, Markdown rendering, asset storage, SQLite state, validation, and release packaging across four typed source adapters. The `www-f5-com` adapter accepts only the Distributed Cloud product family and three reviewed solution URLs. Generated content and state are release artifacts only; they are not committed to `main`.
 
@@ -16,11 +16,17 @@ uv run playwright install chromium
 The resumable four-source queue and review/publication boundaries are documented in
 [Private content collection and review](engineering/private-content-operations.md).
 
+For a fresh Docs inventory, pass the previous manifest to preserve article identities
+across the publisher migration. Discovery reads the F5 sitemap and selects only the
+`/distributed-cloud/` section. A unique verified publisher redirect retains the
+existing article path. Unresolved redirects and collisions stay in the inventory
+for review. Resume an existing capture with its original discovery version and inputs.
+
 ```bash
 uv run html-to-markdown discover --source all --output build
 uv run html-to-markdown scrape --source all --output build
 uv run html-to-markdown run --source docs-cloud-f5-com --url \
-  https://docs.cloud.f5.com/docs-v2/platform/concepts/about
+  https://docs.f5.com/distributed-cloud/ves-concepts/system-overview/
 uv run html-to-markdown status --output build
 uv run html-to-markdown validate --output build
 ```

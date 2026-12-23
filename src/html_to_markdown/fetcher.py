@@ -15,11 +15,32 @@ from playwright.async_api import Browser, Playwright, async_playwright
 
 from .adapters.base import SourceAdapter
 from .adapters.community import BASE, CommunityClient, article_hash, topic_id
-from .errors import AuthenticationWallError, NotFoundError, ScrapeError
-from .models import FetchResult
-from .urls import validate_asset_url, validate_source_url
+from .docs_publisher import publisher_sitemap, reconcile_routes
+from .errors import AllowlistError, AuthenticationWallError, NotFoundError, ScrapeError
+from .models import DiscoveredPage, FetchResult
+from .urls import (
+    DOCS_SOURCE,
+    is_migrated_docs_url,
+    migrated_docs_redirect,
+    validate_asset_url,
+    validate_source_url,
+)
 
 USER_AGENT_HEADERS = {"User-Agent": "f5-html-to-markdown/1.0"}
+
+
+def _docs_request_url(url: str) -> str:
+    return url.rstrip("/") + "/" if is_migrated_docs_url(url) else url
+
+
+def _check_docs_redirect(original: str, destination: str, status: int) -> None:
+    if is_migrated_docs_url(original):
+        if destination != original:
+            raise AllowlistError("migrated documentation redirect changed its route")
+    elif is_migrated_docs_url(destination) and (
+        status not in {301, 308} or not migrated_docs_redirect(original, destination)
+    ):
+        raise AllowlistError("legacy documentation redirect does not prove publisher identity")
 
 
 class Fetcher:
@@ -65,6 +86,14 @@ class Fetcher:
         finally:
             await context.close()
 
+    async def fetch_docs_sitemap(self) -> tuple[FetchResult, list[DiscoveredPage]]:
+        return await publisher_sitemap(self._http)
+
+    async def reconcile_docs_routes(
+        self, previous: set[str], pages: list[DiscoveredPage]
+    ) -> tuple[list[DiscoveredPage], dict[str, str], dict[str, str]]:
+        return await reconcile_routes(self._http, previous, pages)
+
     async def fetch(
         self,
         adapter: SourceAdapter,
@@ -91,16 +120,21 @@ class Fetcher:
                 html=json.dumps(value),
                 headers={"community-review": json.dumps(review)},
             )
+        # Current F5 Doc pages are server rendered. Keep their redirect checks in HTTP.
+        if is_migrated_docs_url(canonical):
+            result = await self._http_fetch(adapter.source_id, canonical)
+            adapter.classify_page(result)
+            return result
         if adapter.browser_only or browser:
             return await self._browser_fetch(adapter, canonical)
         result = await self._http_fetch(adapter.source_id, canonical)
-        if adapter.needs_browser(result.html):
+        if not is_migrated_docs_url(result.final_url) and adapter.needs_browser(result.html):
             return await self._browser_fetch(adapter, canonical)
         adapter.classify_page(result)
         return result
 
     async def _http_fetch(self, source_id: str, url: str) -> FetchResult:
-        current = url
+        current = _docs_request_url(url)
         last_error: Exception | None = None
         for attempt in range(self.retries):
             try:
@@ -110,7 +144,11 @@ class Fetcher:
                         location = response.headers.get("location")
                         if not location:
                             raise ScrapeError(f"redirect without Location: {current}")
-                        current = validate_source_url(source_id, urljoin(current, location))
+                        destination = validate_source_url(source_id, urljoin(current, location))
+                        if source_id == DOCS_SOURCE:
+                            _check_docs_redirect(url, destination, response.status_code)
+                        # The publisher may canonicalize a path with a trailing slash.
+                        current = _docs_request_url(destination)
                         continue
                     if response.status_code == 404:
                         raise NotFoundError(f"HTTP 404: {current}")
@@ -125,7 +163,9 @@ class Fetcher:
                     response.raise_for_status()
                     return FetchResult(
                         url=url,
-                        final_url=validate_source_url(source_id, str(response.url)),
+                        final_url=_docs_request_url(
+                            validate_source_url(source_id, str(response.url))
+                        ),
                         status_code=response.status_code,
                         html=response.text,
                         headers={key.lower(): value for key, value in response.headers.items()},

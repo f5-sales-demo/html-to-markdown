@@ -45,6 +45,25 @@ class CapturingFetcher(Fetcher):
             + "\n"
         )
 
+    def record_docs_publisher(self, response: FetchResult, evidence: dict[str, Any]) -> None:
+        self.directory.mkdir(parents=True, exist_ok=True)
+        data = response.html.encode()
+        (self.directory / "publisher-sitemap.xml").write_bytes(data)
+        (self.directory.parent / "publisher-migration.json").write_text(
+            json.dumps(
+                {
+                    **evidence,
+                    "url": response.final_url,
+                    "captured_at": utc_now(),
+                    "sitemap_sha256": hashlib.sha256(data).hexdigest(),
+                },
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+
     async def fetch(self, adapter: Any, url: str, *, browser: bool = False) -> FetchResult:
         self.active.add(url)
         try:
@@ -211,6 +230,7 @@ async def collect_docs(
         "html-to-markdown-content.tar.gz",
         "html-to-markdown-content.tar.gz.sha256",
         "navigation.json",
+        "publisher-migration.json",
         "discovery-exclusions.json",
     ):
         (output / name).unlink(missing_ok=True)
@@ -220,6 +240,14 @@ async def collect_docs(
         await pipeline.fetcher.close()
         capture = CapturingFetcher(output / "captures", timeout=timeout, retries=retries)
         pipeline.fetcher = capture
+        pipeline.docs_previous_urls = {
+            item["url"] for item in previous.get("documents", []) if item["sourceId"] == SOURCE
+        }
+        pipeline.docs_previous_urls.update(
+            alias["url"]
+            for alias in previous.get("aliases", previous.get("enrichment", {}).get("aliases", []))
+            if alias["path"].startswith("content/" + SOURCE + "/")
+        )
         try:
             await pipeline.discover(SOURCE)
             include_previous_urls(pipeline.store, previous_manifest, {SOURCE})

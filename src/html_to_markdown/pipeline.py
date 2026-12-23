@@ -16,6 +16,7 @@ from bs4 import BeautifulSoup
 from .adapters import ADAPTERS
 from .adapters.base import SourceAdapter
 from .adapters.community import validate_community_publication
+from .adapters.docs_cloud import DocsCloudAdapter
 from .community_media import reviewed_media
 from .content_policy import (
     load_content_policy,
@@ -29,10 +30,11 @@ from .errors import (
     AuthenticationWallError,
     NavigationOnlyError,
     NotFoundError,
+    ScrapeError,
 )
 from .fetcher import Fetcher
 from .metadata import enrich_snapshot, normalize_source_date
-from .models import DiscoveredPage, DocumentRecord, PageStatus, utc_now
+from .models import DiscoveredPage, DocumentRecord, FetchResult, PageStatus, utc_now
 from .package import build_manifest, write_release
 from .quality import write_quality_reports
 from .reconcile import include_inventory_urls, include_previous_urls, reconcile_previous
@@ -62,6 +64,9 @@ class Pipeline:
         self.store = StateStore(output / "state.sqlite")
         self.fetcher = Fetcher(timeout=timeout, retries=retries, headed=headed)
         self.fetcher.community_inventory_dir = output / "community-inventory"
+        self.docs_previous_urls: set[str] = set()
+        self.docs_migrations: dict[str, str] = {}
+        self.docs_migration_holds: dict[str, str] = {}
 
     async def __aenter__(self) -> Pipeline:
         await self.fetcher.__aenter__()
@@ -90,7 +95,17 @@ class Pipeline:
             )
             pages = [page]
         else:
+            docs = next(
+                (adapter for adapter in adapters if isinstance(adapter, DocsCloudAdapter)), None
+            )
+            if docs is not None:
+                docs.previous_urls = self.docs_previous_urls | {
+                    str(row["canonical_url"]) for row in self.store.rows([docs.source_id])
+                }
             groups = await asyncio.gather(*(adapter.discover(self.fetcher) for adapter in adapters))
+            if docs is not None:
+                self.docs_migrations = docs.migrations
+                self.docs_migration_holds = docs.migration_holds
             pages = [page for group in groups for page in group]
         retained = []
         exclusions = []
@@ -138,6 +153,15 @@ class Pipeline:
         log.info("scrape_complete", attempted=len(rows), succeeded=len(records))
         return records
 
+    async def _fetch_page(self, adapter: SourceAdapter, url: str) -> FetchResult:
+        if url in self.docs_migration_holds:
+            raise ScrapeError(self.docs_migration_holds[url])
+        fetched = await self.fetcher.fetch(adapter, url)
+        publisher_target = self.docs_migrations.get(url)
+        if publisher_target is not None and fetched.final_url.rstrip("/") != publisher_target:
+            raise ScrapeError("verified migration destination changed during capture")
+        return fetched
+
     # Asset and source metadata are committed with the document as one operation.
     # pylint: disable-next=too-many-locals,too-many-statements
     async def _scrape_one(
@@ -147,7 +171,7 @@ class Pipeline:
         status: PageStatus
         failure: Exception
         try:
-            fetched = await self.fetcher.fetch(adapter, url)
+            fetched = await self._fetch_page(adapter, url)
             extracted = adapter.extract(fetched)
             curation = load_curation_policy()
             retirement = curation.vesctl
@@ -403,13 +427,13 @@ async def run_pipeline(
                 raise ValueError("--inventory-only requires --benchmark")
             if url is not None:
                 raise ValueError("--inventory-only cannot be combined with --url")
-        else:
-            await pipeline.discover(source, url)
         include_previous_urls(
             pipeline.store,
             previous_manifest,
             {adapter.source_id for adapter in pipeline.adapters(source)},
         )
+        if not inventory_only:
+            await pipeline.discover(source, url)
         include_inventory_urls(
             pipeline.store,
             benchmark,

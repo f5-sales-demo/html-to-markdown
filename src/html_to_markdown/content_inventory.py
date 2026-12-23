@@ -26,17 +26,24 @@ from .adapters.community import (
     topic_id,
     validate_topic,
 )
+from .adapters.docs_cloud import DocsCloudAdapter
 from .capture_store import store_bytes
 from .content_policy import _canonical, load_content_policy
 from .curation import json_bytes, load_curation_policy
 from .enrichment.analysis import sha
-from .errors import AuthenticationWallError
+from .errors import AuthenticationWallError, ScrapeError
 from .fetcher import Fetcher
 from .known_candidates import discovery_time, prepare_known_candidates
 from .models import DiscoveredPage, FetchResult, utc_now
 from .private_storage import atomic_write
 from .render import render_html, serialize_document
-from .urls import stable_path, validate_source_url
+from .urls import (
+    DOCS_SITEMAP,
+    DOCS_SOURCE,
+    stable_path,
+    validate_migrated_docs_url,
+    validate_source_url,
+)
 
 
 def atomic_private(path: Path, data: bytes) -> None:
@@ -60,6 +67,8 @@ class InventoryFetcher(Fetcher):
         self._http.event_hooks["response"].append(self.preserve_response)
 
     async def preserve_response(self, response: httpx.Response) -> None:
+        if str(response.request.url) == DOCS_SITEMAP:
+            return  # The bounded publisher reader preserves the sitemap once.
         await response.aread()
         body = response.content
         store_bytes(self.capture_store, self.output / "responses" / (sha(body) + ".body"), body)
@@ -134,6 +143,43 @@ class InventoryFetcher(Fetcher):
                 self.database.execute(
                     "INSERT OR REPLACE INTO documents VALUES (?,?)", (canonical, json.dumps(item))
                 )
+
+    def record_docs_publisher(self, response: FetchResult, evidence: dict[str, Any]) -> None:
+        data = response.html.encode()
+        relative = "discovery/" + sha(data) + ".xml"
+        atomic_private(self.output / relative, data)
+        self.record_discovery(
+            source=DOCS_SOURCE,
+            origin=response.final_url,
+            urls=[],
+            complete=True,
+            source_sitemap_path=relative,
+            source_sitemap_sha256=sha(data),
+            **evidence,
+        )
+
+    def apply_docs_migration(self, adapter: DocsCloudAdapter) -> None:
+        with self.database:
+            for url, target in adapter.migrations.items():
+                item = self._docs_route(url)
+                item["publisher_url"] = target
+                self._save_docs_route(item)
+            for url, reason in adapter.migration_holds.items():
+                item = self._docs_route(url)
+                item.update(migration_held=True, disposition="capture_error", reason=reason)
+                self._save_docs_route(item)
+
+    def _docs_route(self, url: str) -> dict[str, Any]:
+        row = self.database.execute("SELECT data FROM documents WHERE url=?", (url,)).fetchone()
+        if row is None:
+            raise ScrapeError("publisher migration references an unknown inventory route")
+        item: dict[str, Any] = json.loads(row[0])
+        return item
+
+    def _save_docs_route(self, item: dict[str, Any]) -> None:
+        self.database.execute(
+            "UPDATE documents SET data=? WHERE url=?", (json.dumps(item), item["url"])
+        )
 
     def record_navigation(self, response: FetchResult, routes: list[str]) -> None:
         data = response.html.encode()
@@ -263,7 +309,10 @@ async def _capture(fetcher: InventoryFetcher, item: dict[str, Any]) -> dict[str,
     adapter = ADAPTERS[item["sourceId"]]()
     result = dict(item)
     try:
-        fetched = await fetcher.fetch(adapter, item["url"])
+        target = item.get("publisher_url", item["url"])
+        fetched = await fetcher.fetch(adapter, target)
+        if "publisher_url" in item and validate_migrated_docs_url(fetched.final_url) != target:
+            raise ScrapeError("verified migration destination changed during capture")
         data = fetched.html.encode()
         relative = "captures/" + sha(data) + ".html"
         store_bytes(fetcher.capture_store, fetcher.output / relative, data)
@@ -412,6 +461,49 @@ def _seed_known_candidates(
                 )
 
 
+async def _enumerate_source(
+    fetcher: InventoryFetcher, name: str, *, full: bool, legacy_docs: bool
+) -> dict[str, Any]:
+    try:
+        adapter = ADAPTERS[name]()
+        if isinstance(adapter, DocsCloudAdapter):
+            adapter.legacy_discovery = legacy_docs
+            adapter.previous_urls = {
+                item["url"]
+                for item in _documents(fetcher.database)
+                if item["sourceId"] == DOCS_SOURCE
+            }
+        pages = (
+            await _community_discovery(fetcher)
+            if name == "community-f5-com"
+            else await adapter.discover(fetcher)
+        )
+        if isinstance(adapter, DocsCloudAdapter):
+            fetcher.apply_docs_migration(adapter)
+        fetcher.record_discovery(
+            source=name,
+            origin="authoritative_enumeration",
+            urls=[page.url for page in pages],
+            complete=True,
+        )
+        phase = {
+            "enumeration_complete": True,
+            "full": full,
+            "completed_at": utc_now(),
+        }
+    except Exception as failure:  # pylint: disable=broad-exception-caught
+        phase = {
+            "enumeration_complete": False,
+            "full": full,
+            "error_class": type(failure).__name__,
+        }
+        atomic_private(
+            fetcher.output / "errors" / (name + "-discovery.json"),
+            json_bytes({"error": str(failure)}),
+        )
+    return phase
+
+
 # Preserve all stage evidence and checks in one transaction.
 # pylint: disable-next=too-many-arguments,too-many-locals
 async def collect_content(
@@ -450,6 +542,8 @@ async def collect_content(
         expected=saved["request"].get("known_candidates_sha256") if saved else None,
     )
     binding = {"source": source, "full": full, "previous_manifest_sha256": sha(previous_bytes)}
+    if source in {"all", DOCS_SOURCE} and (saved is None or "docs_publisher" in saved["request"]):
+        binding["docs_publisher"] = "distributed-cloud/1"
     if known_pin:
         binding["known_candidates_sha256"] = known_pin
     if saved:
@@ -495,34 +589,9 @@ async def collect_content(
                 )
                 if phases[name]["enumeration_complete"]:
                     continue
-                try:
-                    adapter = ADAPTERS[name]()
-                    pages = (
-                        await _community_discovery(fetcher)
-                        if name == "community-f5-com"
-                        else await adapter.discover(fetcher)
-                    )
-                    fetcher.record_discovery(
-                        source=name,
-                        origin="authoritative_enumeration",
-                        urls=[page.url for page in pages],
-                        complete=True,
-                    )
-                    phases[name] = {
-                        "enumeration_complete": True,
-                        "full": full,
-                        "completed_at": utc_now(),
-                    }
-                except Exception as failure:  # pylint: disable=broad-exception-caught
-                    phases[name] = {
-                        "enumeration_complete": False,
-                        "full": full,
-                        "error_class": type(failure).__name__,
-                    }
-                    atomic_private(
-                        output / "errors" / (name + "-discovery.json"),
-                        json_bytes({"error": str(failure)}),
-                    )
+                phases[name] = await _enumerate_source(
+                    fetcher, name, full=full, legacy_docs="docs_publisher" not in binding
+                )
                 with database:
                     database.execute(
                         "INSERT OR REPLACE INTO phases VALUES (?,?)",
@@ -532,7 +601,7 @@ async def collect_content(
             semaphore = asyncio.Semaphore(concurrency)
 
             async def capture(item: dict[str, Any]) -> None:
-                if item.get("capture_complete"):
+                if item.get("capture_complete") or item.get("migration_held"):
                     return
                 async with semaphore:
                     result = await _capture(fetcher, item)
