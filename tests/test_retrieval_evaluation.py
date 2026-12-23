@@ -18,6 +18,30 @@ from html_to_markdown.render import serialize_document
 from html_to_markdown.urls import SOURCE_ROOTS
 
 
+def test_retrieval_normalizes_body_length_and_weights_title_matches(tmp_path):
+    docs = [
+        {
+            "document": "long",
+            "metadata": {"title": "General"},
+            "body": "monitor " * 4 + " filler" * 250,
+        },
+        {"document": "short", "metadata": {"title": "General"}, "body": "monitor"},
+        {"document": "title", "metadata": {"title": "Monitor"}, "body": "monitor"},
+    ]
+    returned = evaluation.retrieval(tmp_path, "MONITOR", documents=docs)
+    assert [doc["document"] for doc in returned] == ["title", "short", "long"]
+
+
+def test_retrieval_keeps_stable_ties_and_existing_result_budget(tmp_path):
+    docs = [
+        {"document": name, "metadata": {"title": ""}, "body": body}
+        for name, body in [("z", ""), ("b", "monitor"), ("a", "monitor"), ("y", "")]
+    ]
+    returned = evaluation.retrieval(tmp_path, "monitor", limit=3, documents=docs)
+    assert [doc["document"] for doc in returned] == ["a", "b", "y"]
+    assert evaluation.retrieval(tmp_path, "monitor", documents=[]) == []
+
+
 @pytest.fixture
 def paired_corpus(tmp_path):
     before, after = tmp_path / "before", tmp_path / "after"
