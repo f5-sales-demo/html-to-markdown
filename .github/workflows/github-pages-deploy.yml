@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   docs:
-    uses: f5-sales-demo/docs-control/.github/workflows/github-pages-deploy.yml@9e920631fbb331d9c09da97d478859d022075bb5
+    uses: f5-sales-demo/docs-control/.github/workflows/github-pages-deploy.yml@d5a0184c26333cabb4396dc0c441a132028251aa
     with:
       content-ref: ${{ github.sha }}
       builder-image: ghcr.io/f5-sales-demo/docs-builder@sha256:ab3f2aa8e8acbf438e8a97804e3661ca91093720960a2388f9cb30a57371a26d
