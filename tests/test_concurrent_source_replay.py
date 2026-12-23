@@ -189,13 +189,15 @@ def test_historical_api_policy_cache_does_not_cross_replay_scope(tmp_path):
 def test_receipt_pinned_api_replay_uses_the_released_catalog_only_for_matching_records(
     tmp_path, monkeypatch
 ):
-    output = prepared(tmp_path, count=3)
+    output = prepared(tmp_path, count=4)
     historical = "4ec401731fd4e6d6175d80298f346c712f2fc9f2d65937ff7f9391fc2ba397dd"
     archived_catalog = "c620dccc21247efb9b9ecf3cac2ff2d2be3ba04fa6a449291790d05607296929"
+    previously_active = "638b5261033852dffa210a2d9cb8d804e6f635e9377fa14e249b1d861ab9490b"
+    prior_catalog = "ccf688ebacd74197e862d8c709b35d590fa88f9e82db1a423f8241d5638f0ec4"
     active = load_content_policy()
-    assert active.policy_digest != historical
+    assert active.policy_digest not in {historical, previously_active}
     sealed = {}
-    for i, pin in enumerate((historical, active.policy_digest, "b" * 64)):
+    for i, pin in enumerate((historical, previously_active, active.policy_digest, "b" * 64)):
         name = f"documents/{i}.json"
         path = output / name
         record = json.loads(path.read_bytes())
@@ -215,9 +217,14 @@ def test_receipt_pinned_api_replay_uses_the_released_catalog_only_for_matching_r
     monkeypatch.setattr(jobs, "review_one", replay)
     live = active.policy_digest, active.catalog_digest
     jobs.verify_reviews(tmp_path, output)
-    assert observed == dict.fromkeys(("0", "1", "2"), live)
+    assert observed == dict.fromkeys(("0", "1", "2", "3"), live)
     jobs.verify_reviews(tmp_path, output, sealed_records=sealed)
-    assert observed == {"0": (historical, archived_catalog), "1": live, "2": live}
+    assert observed == {
+        "0": (historical, archived_catalog),
+        "1": (previously_active, prior_catalog),
+        "2": live,
+        "3": live,
+    }
     assert load_content_policy() is active
 
     observed.clear()

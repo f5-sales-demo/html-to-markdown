@@ -1780,6 +1780,24 @@ def curation_validation_errors(
     return failures
 
 
+def _verified_combined_publication(
+    output: Path, policy: CurationPolicy | None, api_policy: Any
+) -> bool:
+    marker = json.loads((output / "refresh-state.json").read_bytes())
+    if marker.get("schema_version") != 2 or "publication_metadata_policy_sha256" not in marker:
+        return False
+    if policy is not None and marker["curation_policy_sha256"] != policy.sha256:
+        raise ValueError("combined publication curation policy changed")
+    if api_policy is not None and marker["api_policy_sha256"] != api_policy.policy_digest:
+        raise ValueError("combined publication API policy changed")
+    from .combined_sources import verify_combined  # pylint: disable=import-outside-toplevel
+
+    # The verifier separately checks the pre-enrichment curation and reproduces
+    # every published byte from it under the pinned metadata policy.
+    verify_combined(output)
+    return True
+
+
 # Original-chain and final-policy guards deliberately remain one audit.
 # pylint: disable-next=too-many-branches,too-many-locals
 def validate_curation(
@@ -1792,6 +1810,8 @@ def validate_curation(
     enriched = (output / "enrichment-state.json").is_file()
     refreshed = (output / "refresh-state.json").is_file()
     inherited: set[str] = set()
+    if refreshed and not enriched and _verified_combined_publication(output, policy, api_policy):
+        return
     if refreshed:
         from .refresh import inherited_documents  # pylint: disable=import-outside-toplevel
 
