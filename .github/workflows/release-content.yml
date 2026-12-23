@@ -37,10 +37,10 @@ jobs:
     permissions:
       contents: write # download the prior manifest and publish changed releases
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
           enable-cache: true
@@ -118,7 +118,7 @@ jobs:
           uv run html-to-markdown verify-enrichment --output build
       - name: Upload enrichment evidence separately
         if: inputs.enrichment-release != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: enrichment-evidence-${{ github.run_id }}
           retention-days: 90
@@ -154,7 +154,7 @@ jobs:
           echo "release_tag=$tag" >> "$GITHUB_ENV"
           echo "receipt_sha256=$(sha256sum build/publication.json | cut -d ' ' -f 1)" >> "$GITHUB_ENV"
       - name: Upload completed-run artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: html-to-markdown-content-${{ github.run_id }}
           retention-days: 90
@@ -167,7 +167,7 @@ jobs:
             build/quality-report.md
             build/publication.json
       - name: Upload curation evidence separately
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: curation-audit-${{ github.run_id }}
           retention-days: 90
@@ -182,7 +182,7 @@ jobs:
           fi
       - name: Preserve safe Community review queue after a blocked collection
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: community-review-queue-${{ github.run_id }}
           retention-days: 90
