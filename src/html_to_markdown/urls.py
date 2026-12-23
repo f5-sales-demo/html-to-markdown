@@ -8,6 +8,11 @@ from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit, urlunsp
 
 from .errors import AllowlistError
 
+DOCS_SOURCE = "docs-cloud-f5-com"
+MIGRATED_DOCS_ROOT = "https://docs.f5.com/distributed-cloud"
+DOCS_SITEMAP = "https://docs.f5.com/sitemap.xml"
+_MIGRATED_DOCS_PATH = re.compile(r"/distributed-cloud(?:/[A-Za-z0-9_-][A-Za-z0-9._~-]*)*/?")
+
 SOURCE_ROOTS = {
     "community-f5-com": "https://community.f5.com",
     "docs-cloud-f5-com": "https://docs.cloud.f5.com/docs-v2",
@@ -16,7 +21,7 @@ SOURCE_ROOTS = {
 }
 
 # These publisher-declared identities already occur in independently reviewed inputs.
-# They are valid publication metadata only; discovery stays on SOURCE_ROOTS.
+# Keep the exact reviewed legacy-to-publisher identity exceptions.
 _DOCS_CANONICAL_ALIASES = {
     "https://docs.cloud.f5.com/docs-v2/bot-defense/how-tos/device-intelligence": (
         "https://docs.f5.com/distributed-cloud/how-to/device-intel/device-intelligence"
@@ -68,10 +73,44 @@ def canonicalize_url(url: str) -> str:
     return urlunsplit((scheme, netloc, quote(path, safe="/%:@-._~"), query, ""))
 
 
+def validate_migrated_docs_url(url: str) -> str:
+    """Accept only articles and media within the publisher's Distributed Cloud section."""
+    raw = urlsplit(url)
+    if (
+        raw.scheme != "https"
+        or raw.netloc != "docs.f5.com"
+        or raw.query
+        or not _MIGRATED_DOCS_PATH.fullmatch(raw.path)
+        or any(character.isspace() or ord(character) < 32 for character in url)
+    ):
+        raise AllowlistError("URL is outside the migrated Distributed Cloud publisher")
+    return canonicalize_url(url)
+
+
+def is_migrated_docs_url(url: str) -> bool:
+    try:
+        validate_migrated_docs_url(url)
+    except (AllowlistError, ValueError):
+        return False
+    return True
+
+
+def migrated_docs_redirect(legacy: str, target: str) -> bool:
+    """A redirect must retain the exact leaf or a previously reviewed identity."""
+    if not legacy.startswith(SOURCE_ROOTS[DOCS_SOURCE] + "/"):
+        return legacy == SOURCE_ROOTS[DOCS_SOURCE] and target == MIGRATED_DOCS_ROOT
+    return target == _DOCS_CANONICAL_ALIASES.get(legacy) or (
+        target.startswith(MIGRATED_DOCS_ROOT + "/")
+        and target.rsplit("/", 1)[-1] == legacy.rsplit("/", 1)[-1]
+    )
+
+
 def validate_source_url(source_id: str, url: str) -> str:
     if source_id not in SOURCE_ROOTS:
         raise AllowlistError(f"unknown source: {source_id}")
     raw = urlsplit(url.strip())
+    if source_id == DOCS_SOURCE and raw.hostname == "docs.f5.com":
+        return validate_migrated_docs_url(url)
     canonical = canonicalize_url(url)
     root = urlsplit(SOURCE_ROOTS[source_id])
     value = urlsplit(canonical)
@@ -114,10 +153,23 @@ def validate_source_url(source_id: str, url: str) -> str:
 
 def validate_canonical_source_url(source_id: str, source_url: str, canonical_url: str) -> str:
     """Validate an ordinary canonical URL or an exact reviewed publisher alias."""
-    if source_id == "docs-cloud-f5-com":
-        alias = _DOCS_CANONICAL_ALIASES.get(source_url.removesuffix("/"))
-        if alias is not None and canonical_url in {alias, alias + "/"}:
-            return alias
+    if source_id == DOCS_SOURCE and urlsplit(canonical_url).hostname == "docs.f5.com":
+        target = validate_migrated_docs_url(canonical_url)
+        if urlsplit(canonical_url).fragment:
+            raise AllowlistError("publisher canonical URL has a fragment")
+        if is_migrated_docs_url(source_url):
+            if validate_migrated_docs_url(source_url) == target:
+                return target
+        else:
+            original = urlsplit(source_url)
+            if (
+                original.netloc == "docs.cloud.f5.com"
+                and not original.query
+                and not original.fragment
+                and migrated_docs_redirect(validate_source_url(source_id, source_url), target)
+            ):
+                return target
+        raise AllowlistError("publisher canonical URL lacks a matching source route")
     return validate_source_url(source_id, canonical_url)
 
 
@@ -138,6 +190,8 @@ def infer_source(url: str) -> str | None:
 def validate_asset_url(url: str) -> str:
     canonical = canonicalize_url(url)
     parts = urlsplit(canonical)
+    if parts.hostname == "docs.f5.com":
+        return validate_migrated_docs_url(url)
     if parts.scheme == "https" and parts.hostname in SCOPED_ASSET_PATHS:
         raw = urlsplit(url.strip())
         has_parameters = bool(raw.query or raw.fragment)
@@ -158,7 +212,12 @@ def validate_asset_url(url: str) -> str:
 def stable_path(source_id: str, url: str) -> PurePosixPath:
     canonical = validate_source_url(source_id, url)
     parts = urlsplit(canonical)
-    root = urlsplit(SOURCE_ROOTS[source_id]).path.rstrip("/")
+    source_root = (
+        MIGRATED_DOCS_ROOT
+        if source_id == DOCS_SOURCE and is_migrated_docs_url(canonical)
+        else SOURCE_ROOTS[source_id]
+    )
+    root = urlsplit(source_root).path.rstrip("/")
     relative = (
         parts.path.strip("/") if source_id == "www-f5-com" else parts.path[len(root) :].strip("/")
     )

@@ -1,4 +1,4 @@
-"""Adapter for docs.cloud.f5.com/docs-v2."""
+"""Adapter for official F5 Distributed Cloud documentation."""
 
 from __future__ import annotations
 
@@ -7,11 +7,13 @@ import json
 import re
 import zipfile
 from datetime import datetime
+from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup, NavigableString, Tag
 from bs4.element import PreformattedString
 
+from html_to_markdown.docs_publisher import migration_evidence
 from html_to_markdown.errors import (
     AuthenticationWallError,
     NavigationOnlyError,
@@ -19,7 +21,12 @@ from html_to_markdown.errors import (
     ScrapeError,
 )
 from html_to_markdown.models import DiscoveredPage, ExtractedPage, FetchResult, PageMetadata
-from html_to_markdown.urls import validate_source_url
+from html_to_markdown.urls import (
+    DOCS_SOURCE,
+    is_migrated_docs_url,
+    validate_migrated_docs_url,
+    validate_source_url,
+)
 
 from .base import SourceAdapter
 
@@ -73,8 +80,14 @@ def _lift_leading_code_figures(content: BeautifulSoup) -> None:
 
 
 class DocsCloudAdapter(SourceAdapter):
-    source_id = "docs-cloud-f5-com"
+    source_id = DOCS_SOURCE
     root_url = "https://docs.cloud.f5.com/docs-v2"
+
+    def __init__(self) -> None:
+        self.previous_urls: set[str] = set()
+        self.migrations: dict[str, str] = {}
+        self.migration_holds: dict[str, str] = {}
+        self.legacy_discovery = False
 
     def needs_browser(self, html: str) -> bool:
         if super().needs_browser(html):
@@ -83,9 +96,23 @@ class DocsCloudAdapter(SourceAdapter):
         title = soup.title.get_text(" ", strip=True) if soup.title else ""
         return " API for " in title and soup.select_one(".api-info") is None
 
+    async def discover(self, fetcher: Any) -> list[DiscoveredPage]:
+        # Legacy adapters and frozen captures still have their original discovery contract.
+        if self.legacy_discovery or not hasattr(fetcher, "fetch_docs_sitemap"):
+            return await self.discover_legacy(fetcher)
+        response, pages = await fetcher.fetch_docs_sitemap()
+        retained: list[DiscoveredPage]
+        retained, self.migrations, self.migration_holds = await fetcher.reconcile_docs_routes(
+            self.previous_urls, pages
+        )
+        record = getattr(fetcher, "record_docs_publisher", None)
+        if record is not None:
+            record(response, migration_evidence(pages, self.migrations, self.migration_holds))
+        return retained
+
     # Preserve one discovery boundary across authoritative and legacy paths.
     # pylint: disable-next=too-many-locals,too-many-branches,too-many-statements
-    async def discover(self, fetcher: object) -> list[DiscoveredPage]:
+    async def discover_legacy(self, fetcher: object) -> list[DiscoveredPage]:
         # F5 exposes its complete build route inventory in server-rendered data.
         # Read it before relying on the viewport, expansion timing or service cards.
         http_fetch = getattr(fetcher, "_http_fetch", None)
@@ -230,6 +257,8 @@ class DocsCloudAdapter(SourceAdapter):
 
     def classify_page(self, page: FetchResult) -> None:
         soup = BeautifulSoup(page.html, "html.parser")
+        if is_migrated_docs_url(page.final_url):
+            self._check_publisher_canonical(page, soup)
         text = soup.get_text(" ", strip=True).casefold()
         title = soup.title.get_text(" ", strip=True).casefold() if soup.title else ""
         if any(
@@ -244,13 +273,30 @@ class DocsCloudAdapter(SourceAdapter):
         ):
             raise NotFoundError(f"soft 404: {page.final_url}")
 
+    @staticmethod
+    def _check_publisher_canonical(page: FetchResult, soup: BeautifulSoup) -> None:
+        links = soup.select('link[rel~="canonical"][href]')
+        if len(links) != 1:
+            raise ScrapeError("expected one canonical URL for migrated documentation")
+        canonical = validate_migrated_docs_url(urljoin(page.final_url, str(links[0]["href"])))
+        final = validate_migrated_docs_url(page.final_url)
+        if canonical != final or (
+            is_migrated_docs_url(page.url) and validate_migrated_docs_url(page.url) != final
+        ):
+            raise ScrapeError("migrated documentation canonical identity changed")
+
     async def rendered_html(self, playwright_page: object) -> str:
         return str(await playwright_page.content())  # type: ignore[attr-defined]
 
     def extract(self, page: FetchResult) -> ExtractedPage:
         soup = BeautifulSoup(page.html, "html.parser")
+        migrated = is_migrated_docs_url(page.final_url)
+        if migrated:
+            self._check_publisher_canonical(page, soup)
         container = (
-            soup.select_one(".api-info") or soup.select_one("main") or soup.select_one("article")
+            (soup.select_one("main article") if migrated else soup.select_one(".api-info"))
+            or soup.select_one("main")
+            or soup.select_one("article")
         )
         if not isinstance(container, Tag):
             raise ValueError("no docs-cloud content container")
@@ -273,7 +319,8 @@ class DocsCloudAdapter(SourceAdapter):
         ):
             if text_node.parent:
                 text_node.parent.decompose()
-        links = [item for item in clone.select('a[href*="/docs-v2/"]') if item.get("href")]
+        selector = 'a[href*="/distributed-cloud/"]' if migrated else 'a[href*="/docs-v2/"]'
+        links = [item for item in clone.select(selector) if item.get("href")]
         content_nodes = clone.select("p, ul, ol, table, pre, blockquote, h2, h3")
         text_without_links = clone.get_text(" ", strip=True)
         for link in links:
@@ -292,7 +339,11 @@ class DocsCloudAdapter(SourceAdapter):
     def normalize_metadata(self, page: FetchResult, html: str) -> PageMetadata:
         soup = BeautifulSoup(page.html, "html.parser")
         path = [
-            item for item in urlsplit(page.final_url).path.split("/") if item and item != "docs-v2"
+            item
+            for item in urlsplit(page.final_url).path.split("/")
+            if item
+            and item
+            not in ({"distributed-cloud"} if is_migrated_docs_url(page.final_url) else {"docs-v2"})
         ]
         slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", path[-1] if path else "index").strip("-")
         title_node = soup.select_one("main h1, article h1, h1")
