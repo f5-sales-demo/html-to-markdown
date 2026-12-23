@@ -39,25 +39,66 @@ class Question(StrictModel):
     category: str
 
 
+_BM25F_SATURATION = 1.2
+_BM25F_LENGTH_WEIGHT = 0.75
+_BM25F_TITLE_WEIGHT = 3.0
+
+
+def _term_counts(text: str) -> Counter[str]:
+    return Counter(re.findall(r"[a-z0-9_]+", text.casefold()))
+
+
+def _field_scale(length: int, average: float) -> float:
+    return 1 - _BM25F_LENGTH_WEIGHT + _BM25F_LENGTH_WEIGHT * length / (average or 1)
+
+
+def _bm25f_score(
+    title: Counter[str],
+    body: Counter[str],
+    average_title: float,
+    average_body: float,
+    inverse_frequency: dict[str, float],
+) -> float:
+    title_scale = _field_scale(title.total(), average_title)
+    body_scale = _field_scale(body.total(), average_body)
+    score = 0.0
+    for word, weight in inverse_frequency.items():
+        frequency = _BM25F_TITLE_WEIGHT * title[word] / title_scale + body[word] / body_scale
+        score += weight * frequency * (_BM25F_SATURATION + 1) / (frequency + _BM25F_SATURATION)
+    return score
+
+
 def retrieval(
     root: Path, question: str, limit: int = 5, documents: list[dict[str, Any]] | None = None
 ) -> list[dict[str, Any]]:
+    """Rank articles with title and body normalization and a stable path tie-break."""
     documents = documents if documents is not None else analyze(root)["documents"]
+    if not documents:
+        return []
 
-    def words(text: str) -> list[str]:
-        return re.findall(r"[a-z0-9_]+", text.casefold())
-
-    query = set(words(question))
-    occurrences = Counter(word for doc in documents for word in set(words(doc["body"])))
-    ranked = []
-    for doc in documents:
-        counts = Counter(words(doc["body"] + " " + str(doc["metadata"]["title"])))
-        score = sum(
-            math.log(1 + len(documents) / (1 + occurrences[word])) * min(counts[word], 5)
-            for word in query
+    fields = [
+        (_term_counts(str(doc["metadata"]["title"])), _term_counts(doc["body"]))
+        for doc in documents
+    ]
+    count = len(fields)
+    average_title = sum(title.total() for title, _ in fields) / count
+    average_body = sum(body.total() for _, body in fields) / count
+    occurrence: Counter[str] = Counter()
+    for title, body in fields:
+        occurrence.update(title.keys() | body.keys())
+    inverse_frequency = {
+        word: math.log1p((count - occurrence[word] + 0.5) / (occurrence[word] + 0.5))
+        for word in sorted(_term_counts(question))
+    }
+    ranked = [
+        (
+            -_bm25f_score(title, body, average_title, average_body, inverse_frequency),
+            doc["document"],
+            doc,
         )
-        ranked.append((score, doc["document"], doc))
-    return [doc for _, _, doc in sorted(ranked, key=lambda item: (-item[0], item[1]))[:limit]]
+        for doc, (title, body) in zip(documents, fields, strict=True)
+    ]
+    return [doc for _, _, doc in sorted(ranked, key=lambda item: (item[0], item[1]))[:limit]]
 
 
 def _question_document(root: Path, question: Question) -> str:
