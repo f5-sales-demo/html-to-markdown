@@ -193,6 +193,9 @@ def media_example():
             }
         }
     }
+    with Image.open(BytesIO(expected)) as after, Image.open(BytesIO(raw)) as original:
+        assert after.crop((5, 40, 120, 70)).tobytes() == original.crop((5, 40, 120, 70)).tobytes()
+        assert after.crop((5, 5, 120, 35)).tobytes() != original.crop((5, 5, 120, 35)).tobytes()
     return raw, change, item, values, policy, expected
 
 
@@ -284,11 +287,6 @@ def test_source_renderer_checks_projected_media_bytes_without_editing_proposal(
             candidate["reviewed_source_media_export"] == policy[MEDIA_POLICY_KEY][item["identity"]]
         )
         assert {name: sha(data) for name, data in files.items()} == candidate["file_hashes"]
-        with Image.open(BytesIO(expected)) as after, Image.open(BytesIO(raw)) as original:
-            assert (
-                after.crop((5, 40, 120, 70)).tobytes() == original.crop((5, 40, 120, 70)).tobytes()
-            )
-            assert after.crop((5, 5, 120, 35)).tobytes() != original.crop((5, 5, 120, 35)).tobytes()
         assert (
             json.loads(policy_files(active.raw)["curation_policy.json"])[MEDIA_POLICY_KEY]
             == policy[MEDIA_POLICY_KEY]
