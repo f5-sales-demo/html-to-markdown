@@ -1,4 +1,4 @@
-"""Screen a finite refresh for older articles with independently reviewed discrepancies."""
+"""Screen a finite refresh for independently reviewed retirement signals."""
 
 from __future__ import annotations
 
@@ -48,30 +48,43 @@ def cutoff_date(as_of: date) -> date:
     return as_of.replace(year=target)
 
 
-def findings_index(value: dict[str, Any]) -> dict[str, dict[str, str]]:
-    if value.get("schema_version") != 1 or not isinstance(value.get("findings"), list):
-        raise ValueError("unsupported independently reviewed findings index")
-    findings = {}
-    for row in value["findings"]:
-        if not isinstance(row, dict) or set(row) != {
-            "identity",
-            "binding_sha256",
-            "receipt_sha256",
-        }:
-            raise ValueError("invalid reviewed substantive discrepancy")
-        identity = row["identity"]
+def index_evidence(
+    records: Any, fields: tuple[str, ...] = (), extra_digests: tuple[str, ...] = ()
+) -> dict[str, dict[str, str]]:
+    if not isinstance(records, list):
+        raise ValueError("retirement evidence must be a list")
+    digests = ("binding_sha256", "receipt_sha256", *extra_digests)
+    required = ("identity", *fields, *digests)
+    index: dict[str, dict[str, str]] = {}
+    for row in records:
+        if not isinstance(row, dict) or set(row) != set(required):
+            raise ValueError("invalid retirement evidence fields")
         if (
-            not isinstance(identity, str)
-            or not identity
-            or identity in findings
-            or any(
-                not isinstance(row[key], str) or not DIGEST.fullmatch(row[key])
-                for key in ("binding_sha256", "receipt_sha256")
-            )
+            any(not isinstance(row[key], str) or not row[key].strip() for key in required)
+            or any(not DIGEST.fullmatch(row[key]) for key in digests)
+            or row["identity"] in index
+            or row.get("replacement_identity") == row["identity"]
         ):
-            raise ValueError("invalid or duplicate reviewed substantive discrepancy")
-        findings[identity] = row
-    return findings
+            raise ValueError("invalid or duplicate retirement evidence")
+        index[row["identity"]] = row
+    return index
+
+
+def evidence_indexes(value: dict[str, Any]) -> dict[str, dict[str, dict[str, str]]]:
+    version = value.get("schema_version")
+    if version not in (1, 2):
+        raise ValueError("unsupported independently reviewed findings index")
+    indexes = {"discrepancy": index_evidence(value.get("findings"))}
+    if version == 2:
+        indexes["publisher_replacement"] = index_evidence(
+            value.get("publisher_replacements", []),
+            ("replacement_identity",),
+            ("replacement_binding_sha256",),
+        )
+        indexes["retired_dependency"] = index_evidence(
+            value.get("retired_dependencies", []), ("dependency_id",)
+        )
+    return indexes
 
 
 def by_identity(documents: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
@@ -145,6 +158,55 @@ def source_rows(
     return items, dispositions
 
 
+def frozen_rows(
+    root: Path, manifest: dict[str, Any], pins: dict[str, str]
+) -> dict[str, tuple[str, dict[str, Any], dict[str, Any]]]:
+    worker = Path(manifest["worker_root"])
+    if not worker.is_absolute():
+        raise ValueError("frozen worker root must be absolute")
+    rows: dict[str, tuple[str, dict[str, Any], dict[str, Any]]] = {}
+    for source, pin in sorted(manifest["sources"].items()):
+        items, dispositions = source_rows(root, worker, source, pin, pins[source])
+        if rows.keys() & items.keys():
+            raise ValueError("article identity appears in multiple frozen sources")
+        for identity, item in sorted(items.items()):
+            rows[identity] = (source, item, dispositions[identity])
+    return rows
+
+
+def replacement_status(evidence: dict[str, str], dispositions: dict[str, dict[str, Any]]) -> str:
+    successor = dispositions.get(evidence["replacement_identity"])
+    if (
+        successor is None
+        or successor.get("source_disposition") != "accepted"
+        or successor.get("outcome") != "included"
+    ):
+        return "review_unverified_replacement"
+    if successor.get("binding_sha256") != evidence["replacement_binding_sha256"]:
+        return "review_changed_replacement_binding"
+    return "priority_review"
+
+
+def priority_signals(
+    identity: str,
+    dispositions: dict[str, dict[str, Any]],
+    indexes: dict[str, dict[str, dict[str, str]]],
+) -> dict[str, dict[str, str]]:
+    result = {}
+    for kind in ("publisher_replacement", "retired_dependency"):
+        evidence = indexes[kind].get(identity)
+        if evidence is None:
+            continue
+        status = "priority_review"
+        if evidence["binding_sha256"] != dispositions[identity].get("binding_sha256"):
+            status = "review_changed_source_binding"
+        elif kind == "publisher_replacement":
+            status = replacement_status(evidence, dispositions)
+        result[kind] = {**evidence, "status": status}
+        del result[kind]["identity"]
+    return result
+
+
 def screen(
     root: Path,
     frozen_sha256: str,
@@ -154,7 +216,7 @@ def screen(
 ) -> dict[str, Any]:
     manifest = load(safe_file(root, "frozen-inputs.private.json"), frozen_sha256)
     evidence = load(findings_file, findings_sha256)
-    findings = findings_index(evidence)
+    indexes = evidence_indexes(evidence)
     pins = evidence.get("disposition_sha256")
     if (
         manifest.get("schema_version") != 1
@@ -163,24 +225,22 @@ def screen(
         or pins.keys() != manifest["sources"].keys()
     ):
         raise ValueError("retirement screening requires four pinned disposition reports")
-    worker = Path(manifest["worker_root"])
-    if not worker.is_absolute():
-        raise ValueError("frozen worker root must be absolute")
+    inputs = frozen_rows(root, manifest, pins)
+    if any(index.keys() - inputs.keys() for index in indexes.values()):
+        raise ValueError("retirement evidence is outside the frozen inventory")
+    dispositions = {identity: row[2] for identity, row in inputs.items()}
     cutoff = cutoff_date(as_of)
     rows = []
-    seen: set[str] = set()
-    for source, pin in sorted(manifest["sources"].items()):
-        items, dispositions = source_rows(root, worker, source, pin, pins[source])
-        if seen.intersection(items):
-            raise ValueError("article identity appears in multiple frozen sources")
-        seen.update(items)
-        for identity, item in sorted(items.items()):
-            result = score(item, dispositions[identity], findings.get(identity), as_of, cutoff)
-            rows.append({"source": source, **result})
-    if findings.keys() - seen:
-        raise ValueError("reviewed discrepancy is outside the frozen inventory")
-    return {
-        "schema_version": 1,
+    for identity, (source, item, disposition) in inputs.items():
+        row = {
+            "source": source,
+            **score(item, disposition, indexes["discrepancy"].get(identity), as_of, cutoff),
+        }
+        if evidence["schema_version"] == 2:
+            row["priority_signals"] = priority_signals(identity, dispositions, indexes)
+        rows.append(row)
+    report = {
+        "schema_version": evidence["schema_version"],
         "as_of": as_of.isoformat(),
         "strictly_older_than": cutoff.isoformat(),
         "frozen_sha256": frozen_sha256,
@@ -190,6 +250,16 @@ def screen(
         "articles": rows,
         "publication_approved": False,
     }
+    if evidence["schema_version"] == 2:
+        report["priority_counts"] = dict(
+            Counter(
+                kind
+                for row in rows
+                for kind, signal in row["priority_signals"].items()
+                if signal["status"] == "priority_review"
+            )
+        )
+    return report
 
 
 def main() -> None:

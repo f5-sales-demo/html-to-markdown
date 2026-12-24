@@ -90,3 +90,28 @@ source evidence and prove the final candidate cannot restore the retired route
 from an older baseline. Replace its protected retrieval question or source
 only with separately verified current authority. The screen starts no crawl or
 inference and does not change admission or publication state.
+
+### Prioritize publisher replacements and retired dependencies
+
+Use `schema_version: 2` in the findings index to enable two optional lists.
+Keep the same `findings` and `disposition_sha256` fields. Version-one inputs
+still produce the original report.
+
+- `publisher_replacements` rows include `identity`, `binding_sha256`,
+  `receipt_sha256`, `replacement_identity`, and
+  `replacement_binding_sha256`. The independent receipt must establish a
+  publisher-designated successor and verify that it covers the usable
+  instructions. The screen also requires the distinct successor to be
+  independently included at the exact reviewed binding in the frozen
+  dispositions. Missing, held, or changed successors need review.
+- `retired_dependencies` rows include `identity`, `binding_sha256`,
+  `receipt_sha256`, and a `dependency_id`. Include a row when independent
+  review confirms the obsolete feature, API, or tool is a required part of
+  the procedure. A historical mention or a separable optional step is
+  insufficient.
+
+Each list holds at most one evidence row per article. The report records
+priority signals and their status separately from the original two-point score.
+They can flag newer articles for review. Stale source bindings earn no priority
+and are surfaced for evidence renewal. Verify the final replacement and its
+redirect or canonical alias through the normal governed retirement path.
