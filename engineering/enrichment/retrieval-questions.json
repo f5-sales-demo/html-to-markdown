@@ -1,14 +1,15 @@
 [
   {
     "question_id": "community-f5-com",
-    "question": "How is API discovery enabled and where is the generated Swagger schema downloaded?",
-    "expected_answer": "Here, while creating a new app type, we need to enable the API discovery feature and markup setting to learn from direct traffic. Save and exit.\n\nHere you will see all the API endpoints that are discovered on the HTTP LB and you can download the swagger right from the HTTP LB dashboard page.",
+    "question": "What must an existing proxy support for out-of-band API Discovery with F5 Distributed Cloud, and what visibility does this one-sided design lose?",
+    "expected_answer": "The proxy must support mirroring traffic to the F5 Distributed Cloud load balancer. The design sees only one side of the API transaction, so it does not capture application response data or provide performance statistics.",
     "required_evidence": [
-      "Here, while creating a new app type, we need to enable the API discovery feature and markup setting to learn from direct traffic. Save and exit.",
-      "Here you will see all the API endpoints that are discovered on the HTTP LB and you can download the swagger right from the HTTP LB dashboard page."
+      "This streamlined approach described offers flexibility, requiring only that the proxy used supports mirroring traffic to the Distributed Cloud load balancer.",
+      "One limitation is that it does not capture response data from the application.",
+      "Additionally, because it only observes one side of the transaction, performance statistics are also not available."
     ],
     "source": "community-f5-com",
-    "document": "content/community-f5-com/t/65170/index.md",
+    "document": "content/community-f5-com/t/74772/index.md",
     "category": "source_stratified"
   },
   {

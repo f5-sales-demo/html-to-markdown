@@ -5,16 +5,17 @@
   "questions": [
     {
       "question_id": "community-f5-com",
-      "document": "content/community-f5-com/t/65170/index.md",
-      "source_article_sha256": "bf7c42a5b0888c69f6380ee21751f7a670ba8b331c1acbb231445e636069370c",
+      "document": "content/community-f5-com/t/74772/index.md",
+      "source_article_sha256": "7df5f85bd184d5a38e919b52a280dd56d03357be9bf6932091afaa11f5322b51",
       "evidence_sha256": [
-        "f0226343ba6bca6d01c0a3a4ff20584aac264c1624eca098a0663c38fe5b47e8",
-        "a6cc0fb1bd6641ec74de4ca09ece539c40031c61b560a7466d1323a0423f1b13"
+        "e5a444fa6ec7053d15d04c622c7fc6d8fae38f9207fc3e3c4eadf776911c656d",
+        "7a3ecb2ce4317125453167b1000f46e4f1d4935b874a80f79e1e5a5d65274b69",
+        "c1441b6cfa987985b58add5426f09f19a56e4cd1be89d6e74c64220c70bd60fd"
       ],
       "current_capture": {
-        "captured_at": "2026-11-19T18:45:50Z",
-        "article_sha256": "e9cc780a532273d55132bdfeb638eba6e7c0e62663bd862bcf6bffe5de03f6d5",
-        "source_html_sha256": "27807d9c56a95e6c94624ae982e6dab3490c3c92f3364418f140874ea563fab9"
+        "captured_at": "2026-11-28T15:27:07Z",
+        "article_sha256": "2628bbaacbc3b7ae17b7e411c79fe910ddb30cdb7295c8c0417fbfdb03fe35db",
+        "source_html_sha256": "0278ca4acbb8f945a4e120bd44ca379004dfa67ca5e50f31dbb593cf075e1cd2"
       }
     },
     {
