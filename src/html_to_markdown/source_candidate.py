@@ -17,7 +17,11 @@ from .enrichment.media import all_frame_inputs
 from .media_encoding import current_review_encoding, verify_native_frame
 from .models import PageMetadata
 from .render import serialize_document, split_document
-from .source_export_projection import project_source_export
+from .source_export_projection import (
+    MediaLabelExport,
+    project_source_export,
+    reviewed_media_export,
+)
 from .source_inline_media_values import execution_proposal
 from .source_media_references import (
     media_destination_map,
@@ -27,6 +31,7 @@ from .source_media_references import (
 from .source_ocr_edits import compile_text
 from .source_review import (
     FindingDecision,
+    MediaChange,
     PrivacyDecision,
     preview_media,
     scan,
@@ -124,6 +129,20 @@ def retirement_rules() -> list[dict[str, Any]]:
     return rules
 
 
+def _render_media_change(
+    raw: bytes,
+    change: MediaChange,
+    values: dict[str, str],
+    media_export: MediaLabelExport | None,
+) -> tuple[bytes, dict[str, Any]]:
+    if media_export is None or change.source_sha256 != media_export.source_media_sha256:
+        return preview_media(raw, change, values)
+    rendered, transform = preview_media(raw, media_export.project(change), values)
+    if sha(rendered) != media_export.output_media_sha256:
+        raise ValueError("reviewed media export output changed")
+    return rendered, transform
+
+
 # Rendering supplies an unapproved candidate; callers enforce their own exact envelope.
 # pylint: disable-next=too-many-locals,too-many-statements
 def render_source_proposal(
@@ -149,10 +168,18 @@ def render_source_proposal(
     guard_label_quotes(context, proposal)
     metadata, body, ocr_guards = compile_text(context, proposal)
     item = saved["item"]
-    body = project_source_export(body, item, load_curation_policy().raw)
+    policy = load_curation_policy().raw
+    body = project_source_export(body, item, policy)
     changes = {change.source_sha256: change for change in proposal.media_changes}
-    if len(changes) != len(proposal.media_changes) or changes.keys() - context["media"].keys():
-        raise ValueError("duplicate or unknown media transformation")
+    media_export = reviewed_media_export(item, policy)
+    if (
+        len(changes) != len(proposal.media_changes)
+        or changes.keys() - context["media"].keys()
+        or (media_export is not None and media_export.source_media_sha256 not in changes)
+    ):
+        raise ValueError(
+            "duplicate or unknown media transformation, or missing reviewed media export"
+        )
     values = {value.source_sha256: value.replacement for value in proposal.values}
     files: dict[str, bytes] = {}
     transforms = {}
@@ -168,7 +195,9 @@ def render_source_proposal(
     for original in item["media"]:
         raw = (capture / original["path"]).read_bytes()
         if original["sha256"] in changes:
-            raw, transform = preview_media(raw, changes[original["sha256"]], values)
+            raw, transform = _render_media_change(
+                raw, changes[original["sha256"]], values, media_export
+            )
             transforms[original["sha256"]] = transform
         digest = sha(raw)
         transformed = digest != original["sha256"]
@@ -272,6 +301,7 @@ def render_source_proposal(
         "file_hashes": {path: sha(data) for path, data in sorted(files.items())},
         **({"ocr_edit_guards": ocr_guards} if ocr_guards is not None else {}),
         **({"inline_media_values": inline_values} if inline_values is not None else {}),
+        **({"reviewed_source_media_export": media_export.model_dump()} if media_export else {}),
     }
     payload["output_sha256"] = sha(json_bytes(payload["file_hashes"]))
     return payload, visual, proposal.model_copy(update={"findings": projected}), files

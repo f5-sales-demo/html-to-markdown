@@ -1,17 +1,24 @@
-"""Apply an exact reviewed source export projection before ordinary admission checks."""
+"""Apply exact reviewed source export projections before ordinary admission checks."""
+
+from __future__ import annotations
 
 import html
 import json
 import re
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 from urllib.parse import quote
 
 from pydantic import Field
 
+from .curation import json_bytes
 from .enrichment.analysis import sha
 from .enrichment.contracts import StrictModel
 
+if TYPE_CHECKING:
+    from .source_review import MediaChange
+
 POLICY_KEY = "reviewed_source_exports"
+MEDIA_POLICY_KEY = "reviewed_source_media_exports"
 Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
@@ -29,6 +36,49 @@ class ExportProjection(StrictModel):
     output_body_sha256: Digest
     independent_review_sha256: Digest
     edits: list[ExportEdit] = Field(min_length=1)
+
+
+class MediaLabelExport(StrictModel):
+    capture_html_sha256: Digest
+    source_media_sha256: Digest
+    input_change_sha256: Digest
+    output_media_sha256: Digest
+    independent_review_sha256: Digest
+    removed_label_indices: list[Annotated[int, Field(ge=0)]] = Field(min_length=1)
+
+    def project(self, change: MediaChange) -> MediaChange:
+        """Remove only pinned synthetic labels from the execution copy."""
+        indices = self.removed_label_indices
+        if (
+            change.source_sha256 != self.source_media_sha256
+            or sha(json_bytes(change.model_dump())) != self.input_change_sha256
+        ):
+            raise ValueError("reviewed media export transformation changed")
+        if indices != sorted(set(indices)) or indices[-1] >= len(change.labels):
+            raise ValueError("reviewed media export label selection is invalid")
+        removed = set(indices)
+        return change.model_copy(
+            update={
+                "labels": [
+                    label for index, label in enumerate(change.labels) if index not in removed
+                ]
+            }
+        )
+
+
+def reviewed_media_export(item: dict[str, Any], policy: dict[str, Any]) -> MediaLabelExport | None:
+    """Read a reviewed rule only for its exact frozen capture and single placement."""
+    configured = policy.get(MEDIA_POLICY_KEY, {})
+    if not isinstance(configured, dict):
+        raise ValueError("invalid reviewed media export registry")
+    if not configured or item["identity"] not in configured:
+        return None
+    rule = MediaLabelExport.model_validate(configured[item["identity"]])
+    if item["source_html_sha256"] != rule.capture_html_sha256:
+        raise ValueError("reviewed media export capture changed")
+    if sum(asset["sha256"] == rule.source_media_sha256 for asset in item["media"]) != 1:
+        raise ValueError("reviewed media export placement changed")
+    return rule
 
 
 def _rule(item: dict[str, Any], policy: dict[str, Any]) -> ExportProjection | None:

@@ -58,8 +58,9 @@ def policy_files(raw: dict[str, Any]) -> dict[str, bytes]:
         ):
             major, minor, patch = destination["version"].split(".")
             destination["version"] = f"{major}.{minor}.{int(patch) + 1}"
-    if "reviewed_source_exports" in raw:
-        original["reviewed_source_exports"] = raw["reviewed_source_exports"]
+    for key in ("reviewed_source_exports", "reviewed_source_media_exports"):
+        if key in raw:
+            original[key] = raw[key]
     files["curation_policy.json"] = json_bytes(original)
     return files
 
