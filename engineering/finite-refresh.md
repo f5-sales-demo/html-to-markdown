@@ -50,3 +50,43 @@ seal. Capture/access failures and unresolved review exceptions stay distinct.
 policy packaging, technical preservation, deterministic build, immutable release,
 deployment, or live route/search/media acceptance. Run those gates once against
 this fixed corpus and report dated eligible baseline fallbacks separately.
+
+## Screen stale instructions before publication
+
+With the frozen manifest and completed per-source disposition reports in the
+refresh output directory, run the private offline age and discrepancy screen.
+
+```bash
+umask 077
+uv run python scripts/screen_retirement_risk.py \
+  --refresh-root /path/to/fixed-refresh \
+  --frozen-sha256 "$FROZEN_SHA256" \
+  --findings-index /path/to/verified-discrepancies.private.json \
+  --findings-sha256 "$FINDINGS_SHA256" \
+  --as-of 2026-12-24 > retirement-screen.private.json
+```
+
+Use a fixed evaluation date. The publisher's original publication date receives
+one point if it is strictly before the four-calendar-year cutoff. A verified
+substantive instructional discrepancy receives one point only for the exact
+article identity and source binding. A score of two identifies a retirement
+candidate. Older articles without a verified discrepancy, independently
+documented findings for a superseded binding, and missing, invalid or future
+dates go to review. Capture dates and file timestamps cannot supply a missing
+publication date.
+
+Prepare the private findings index from independently completed evidence. Its
+JSON object contains `schema_version: 1`, `disposition_sha256` (a map from the
+four source IDs to the exact disposition report SHA-256 values), and
+`findings` (a list of objects with `identity`, `binding_sha256`, and
+`receipt_sha256`). Include a finding only when its receipt covers an
+instructional contradiction, such as conflicting configuration steps between
+the text and screenshot. The command checks index integrity and article and
+binding equality. The independent review upstream establishes the finding.
+Use an empty list to screen on dates while findings are still being verified.
+
+Review candidates through the existing governed exclusion path. Preserve raw
+source evidence and prove the final candidate cannot restore the retired route
+from an older baseline. Replace its protected retrieval question or source
+only with separately verified current authority. The screen starts no crawl or
+inference and does not change admission or publication state.
