@@ -55,6 +55,7 @@ def review_context_digest() -> str:
                     "source_existing_validation.py",
                     "source_existing_delivery.py",
                     "source_candidate.py",
+                    "source_export_projection.py",
                     "source_admission_requests.py",
                     "source_existing_cli.py",
                     "history_streaming.py",

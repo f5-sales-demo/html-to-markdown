@@ -17,6 +17,7 @@ from .enrichment.media import all_frame_inputs
 from .media_encoding import current_review_encoding, verify_native_frame
 from .models import PageMetadata
 from .render import serialize_document, split_document
+from .source_export_projection import project_source_export
 from .source_inline_media_values import execution_proposal
 from .source_media_references import (
     media_destination_map,
@@ -147,6 +148,8 @@ def render_source_proposal(
         raise ValueError("privacy finding is unresolved")
     guard_label_quotes(context, proposal)
     metadata, body, ocr_guards = compile_text(context, proposal)
+    item = saved["item"]
+    body = project_source_export(body, item, load_curation_policy().raw)
     changes = {change.source_sha256: change for change in proposal.media_changes}
     if len(changes) != len(proposal.media_changes) or changes.keys() - context["media"].keys():
         raise ValueError("duplicate or unknown media transformation")
@@ -156,7 +159,6 @@ def render_source_proposal(
     media = []
     media_locations = {}
     media_references: list[tuple[str, str]] = []
-    item = saved["item"]
     publisher_urls = {asset["url"] for asset in item["media"]}
     used_publisher_urls = {
         reference

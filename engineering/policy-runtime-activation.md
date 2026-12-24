@@ -63,3 +63,23 @@ punctuation. Independent complete-media preservation remains required.
 - [ ] Release and verify identical software builds and compatible installation on both hosts.
 - [ ] Activate a real merged qualified catalog and record matching two-host pins.
 - [ ] Resume the complete corpus queue and finish parent publication and reconciliation acceptance.
+
+A protected policy can optionally carry a `reviewed_source_exports` map keyed
+by the exact frozen source identity. Each rule pins the captured HTML SHA-256,
+the original compiled body SHA-256, the projected body SHA-256 and the exact
+independent review receipt SHA-256. The ordered `edits` list contains
+zero-based Python character `start` and `end` offsets into the compiled
+body, the source span's SHA-256, and safe `replacement` text. Zero-width spans
+support reviewed notes. The policy package carries no original withheld text.
+
+The ordinary renderer applies a matching rule after compiling the original
+privacy proposal and before its final scan. Stale captures, bodies, spans or
+outputs fail closed. The immutable original capture and model proposal keep
+their bindings and correction counts. Independent final source admission,
+curation, replay and publication checks still apply.
+
+For an exact removed value, a rule can also set
+`withhold_in_existing_source_review: true` on the span. The literal must be
+absent from the projected body. Existing-source review requests apply a
+deterministic withheld-value marker and retain the original source binding.
+This affects the review view only and preserves the immutable original.
