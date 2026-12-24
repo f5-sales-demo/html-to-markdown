@@ -45,7 +45,16 @@ def refresh(tmp_path):
         sources[source] = {"cohort": cohort, "inventory_sha256": digest, "identities": [identity]}
         dispositions[source] = write(
             tmp_path / f"{source}-dispositions.private.json",
-            {"documents": [{"identity": identity, "binding_sha256": current * 64}]},
+            {
+                "documents": [
+                    {
+                        "identity": identity,
+                        "binding_sha256": current * 64,
+                        "source_disposition": "accepted",
+                        "outcome": "included" if current == "b" else "unresolved_review_exception",
+                    }
+                ]
+            },
         )
         findings.append(
             {"identity": identity, "binding_sha256": reviewed * 64, "receipt_sha256": "0" * 64}
@@ -78,6 +87,9 @@ def test_screen_requires_age_and_exact_current_discrepancy(refresh):
     result = subprocess.run(refresh, check=True, capture_output=True)
     report = json.loads(result.stdout)
     assert report["publication_approved"] is False
+    assert report["schema_version"] == 1
+    assert "priority_counts" not in report
+    assert all("priority_signals" not in row for row in report["articles"])
     assert report["strictly_older_than"] == "2022-12-24"
     assert [(row["score"], row["screening_result"]) for row in report["articles"]] == [
         (2, "retirement_candidate"),
@@ -95,3 +107,60 @@ def test_screen_rejects_disposition_tampering(refresh, tmp_path):
     assert result.returncode != 0
     assert b"input digest changed" in result.stderr
     assert result.stdout == b""
+
+
+@pytest.mark.parametrize(
+    ("replacement_index", "source_binding", "successor_binding", "expected"),
+    [
+        (1, "a", "b", "priority_review"),
+        (1, "a", "c", "review_changed_replacement_binding"),
+        (1, "c", "b", "review_changed_source_binding"),
+        (2, "a", "c", "review_unverified_replacement"),
+        (4, "a", "c", "review_unverified_replacement"),
+    ],
+)
+def test_priority_signals(refresh, replacement_index, source_binding, successor_binding, expected):
+    args = list(refresh)
+    index = Path(args[args.index("--findings-index") + 1])
+    data = json.loads(index.read_bytes())
+    first, second, third, fourth = [f"{source}:example" for source in sorted(SOURCE_ROOTS)]
+    successor = [first, second, third, fourth, "outside-frozen-inventory"][replacement_index]
+    data["schema_version"] = 2
+    data["publisher_replacements"] = [
+        {
+            "identity": first,
+            "binding_sha256": source_binding * 64,
+            "receipt_sha256": "1" * 64,
+            "replacement_identity": successor,
+            "replacement_binding_sha256": successor_binding * 64,
+        }
+    ]
+    data["retired_dependencies"] = [
+        {
+            "identity": second,
+            "binding_sha256": "b" * 64,
+            "receipt_sha256": "2" * 64,
+            "dependency_id": "retired-procedure-component",
+        },
+        {
+            "identity": fourth,
+            "binding_sha256": "e" * 64,
+            "receipt_sha256": "3" * 64,
+            "dependency_id": "other-retired-component",
+        },
+    ]
+    args[args.index("--findings-sha256") + 1] = write(index, data)
+    report = json.loads(subprocess.run(args, check=True, capture_output=True).stdout)
+    counts = {"retired_dependency": 1}
+    if expected == "priority_review":
+        counts["publisher_replacement"] = 1
+    assert report["schema_version"] == 2
+    assert report["priority_counts"] == counts
+    assert report["publication_approved"] is False
+    old, recent, _, stale = report["articles"]
+    assert old["priority_signals"]["publisher_replacement"]["status"] == expected
+    assert recent["score"] == 1
+    assert recent["priority_signals"]["retired_dependency"]["status"] == "priority_review"
+    assert (
+        stale["priority_signals"]["retired_dependency"]["status"] == "review_changed_source_binding"
+    )
