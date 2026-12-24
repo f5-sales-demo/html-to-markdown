@@ -103,7 +103,7 @@ def test_existing_review_withholds_exact_literal_and_encoded_forms():
     rule["edits"][0]["withhold_in_existing_source_review"] = True
     omitted = existing_review_omissions(body, item, {POLICY_KEY: {item["identity"]: rule}})
     direct = {
-        "instructions": "Read the original",
+        "instructions": "Read the original\nPrompt version: source-admission/1",
         "input": [
             {
                 "type": "input_text",
@@ -119,6 +119,7 @@ def test_existing_review_withholds_exact_literal_and_encoded_forms():
         "url": "[example value withheld]",
     }
     assert "Do not request or classify those original values." in revised["instructions"]
+    assert revised["instructions"].endswith("\nPrompt version: source-admission/1")
     assert existing_review_view(direct, ()) is direct
 
 
@@ -130,3 +131,11 @@ def test_scope_cannot_withhold_a_value_that_remains_in_export():
     rule["edits"][0]["withhold_in_existing_source_review"] = True
     with pytest.raises(ValueError, match="does not fully omit"):
         existing_review_omissions(body, item, {POLICY_KEY: {item["identity"]: rule}})
+
+
+@pytest.mark.parametrize(
+    "bad_footer", ["Missing version", "Read.\nPrompt version: source-admission/1 stray note"]
+)
+def test_withheld_request_requires_intact_native_prompt_version(bad_footer):
+    with pytest.raises(ValueError, match="valid prompt-version footer"):
+        existing_review_view({"instructions": bad_footer, "input": []}, ("fixture literal",))

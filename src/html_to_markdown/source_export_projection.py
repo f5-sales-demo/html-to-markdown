@@ -2,6 +2,7 @@
 
 import html
 import json
+import re
 from typing import Annotated, Any
 from urllib.parse import quote
 
@@ -117,12 +118,16 @@ def existing_review_view(body: dict[str, Any], omitted: tuple[str, ...]) -> dict
         )
     }
     revised: dict[str, Any] = _scrub(body, tuple(sorted(forms, key=lambda s: (-len(s), s))))
-    revised["instructions"] += (
-        " This source has an exact reviewed export projection. Values labeled "
+    instructions, marker, version = revised["instructions"].rpartition("\nPrompt version: ")
+    if not marker or not re.fullmatch(r"[A-Za-z0-9_-]+/[0-9]+", version):
+        raise ValueError("reviewed source export requires a valid prompt-version footer")
+    note = (
+        "\nThis source has an exact reviewed export projection. Values labeled "
         "'[example value withheld]' were intentionally omitted from the original review view. "
         "Do not request or classify those original values. Review all remaining evidence and the "
         "exact compiled output under the usual privacy and source-admission requirements."
     )
+    revised["instructions"] = instructions + note + marker + version
     if any(value in str(revised) for value in forms):
         raise ValueError("reviewed source value remains in the private request")
     return revised
