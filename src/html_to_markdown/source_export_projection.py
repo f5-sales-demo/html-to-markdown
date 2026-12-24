@@ -1,6 +1,9 @@
 """Apply an exact reviewed source export projection before ordinary admission checks."""
 
+import html
+import json
 from typing import Annotated, Any
+from urllib.parse import quote
 
 from pydantic import Field
 
@@ -16,6 +19,7 @@ class ExportEdit(StrictModel):
     end: int = Field(ge=0)
     span_sha256: Digest
     replacement: str
+    withhold_in_existing_source_review: bool = False
 
 
 class ExportProjection(StrictModel):
@@ -26,21 +30,20 @@ class ExportProjection(StrictModel):
     edits: list[ExportEdit] = Field(min_length=1)
 
 
-def project_source_export(body: str, item: dict[str, Any], policy: dict[str, Any]) -> str:
-    """Check protected rules without changing source custody or conferring admission."""
+def _rule(item: dict[str, Any], policy: dict[str, Any]) -> ExportProjection | None:
     configured = policy.get(POLICY_KEY, {})
     if not isinstance(configured, dict):
         raise ValueError("invalid reviewed source export registry")
-    if not configured:
-        return body
-    identity = item["identity"]
-    if identity not in configured:
-        return body
-    rule = ExportProjection.model_validate(configured[identity])
-    if (
-        item["source_html_sha256"] != rule.capture_html_sha256
-        or sha(body) != rule.input_body_sha256
-    ):
+    if not configured or item["identity"] not in configured:
+        return None
+    rule = ExportProjection.model_validate(configured[item["identity"]])
+    if item["source_html_sha256"] != rule.capture_html_sha256:
+        raise ValueError("reviewed source export input changed")
+    return rule
+
+
+def _apply(body: str, rule: ExportProjection) -> str:
+    if sha(body) != rule.input_body_sha256:
         raise ValueError("reviewed source export input changed")
     fragments: list[str] = []
     cursor = 0
@@ -61,3 +64,65 @@ def project_source_export(body: str, item: dict[str, Any], policy: dict[str, Any
     if sha(result) != rule.output_body_sha256 or result == body:
         raise ValueError("reviewed source export output changed")
     return result
+
+
+def project_source_export(body: str, item: dict[str, Any], policy: dict[str, Any]) -> str:
+    """Check protected rules without changing source custody or conferring admission."""
+    rule = _rule(item, policy)
+    return body if rule is None else _apply(body, rule)
+
+
+def existing_review_omissions(
+    original_body: str, item: dict[str, Any], policy: dict[str, Any]
+) -> tuple[str, ...]:
+    """Locate only evidence-bound literals that the existing-source review need not see."""
+    rule = _rule(item, policy)
+    if rule is None or not any(edit.withhold_in_existing_source_review for edit in rule.edits):
+        return ()
+    projected = _apply(original_body, rule)
+    omitted = tuple(
+        original_body[edit.start : edit.end]
+        for edit in rule.edits
+        if edit.withhold_in_existing_source_review
+    )
+    if any(not value.strip() or value in projected for value in omitted):
+        raise ValueError("reviewed source export does not fully omit the review literal")
+    return omitted
+
+
+def _scrub(value: Any, literals: tuple[str, ...]) -> Any:
+    if isinstance(value, str):
+        for original in literals:
+            value = value.replace(original, "[example value withheld]")
+        return value
+    if isinstance(value, list):
+        return [_scrub(item, literals) for item in value]
+    if isinstance(value, dict):
+        return {key: _scrub(item, literals) for key, item in value.items()}
+    return value
+
+
+def existing_review_view(body: dict[str, Any], omitted: tuple[str, ...]) -> dict[str, Any]:
+    """Apply the same deterministic private view at request creation and replay."""
+    if not omitted:
+        return body
+    forms = {
+        form
+        for value in omitted
+        for form in (
+            value,
+            html.escape(value),
+            quote(value, safe=""),
+            json.dumps(value, ensure_ascii=True)[1:-1],
+        )
+    }
+    revised: dict[str, Any] = _scrub(body, tuple(sorted(forms, key=lambda s: (-len(s), s))))
+    revised["instructions"] += (
+        " This source has an exact reviewed export projection. Values labeled "
+        "'[example value withheld]' were intentionally omitted from the original review view. "
+        "Do not request or classify those original values. Review all remaining evidence and the "
+        "exact compiled output under the usual privacy and source-admission requirements."
+    )
+    if any(value in str(revised) for value in forms):
+        raise ValueError("reviewed source value remains in the private request")
+    return revised

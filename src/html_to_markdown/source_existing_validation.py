@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from .content_inventory import atomic_private
-from .curation import json_bytes
+from .curation import json_bytes, load_curation_policy
 from .enrichment.analysis import sha
 from .enrichment.contracts import EDITOR_MODEL, VALIDATOR_MODEL, ResponseEvidence, StrictModel
 from .enrichment.gates import request_hash
@@ -20,6 +20,7 @@ from .source_candidate import retirement_rules as _retirement_rules
 from .source_curation import preview_curation
 from .source_existing_context import _record, compile_source_proposal, qualify_source_proposal
 from .source_existing_selection import _safe, verify_source_selection
+from .source_export_projection import existing_review_omissions, existing_review_view
 from .source_review import (
     AdmissionValidation,
     PrivacyDecision,
@@ -170,7 +171,10 @@ def validate_source_candidate(
         "retirement_rules": _retirement_rules(),
     }
     visual = checked["original_native_visual"]
-    relevance_body = _request(EDITOR_MODEL, "relevance", context, visual, RelevanceDecision)
+    omitted = existing_review_omissions(context["body"], source["item"], load_curation_policy().raw)
+    relevance_body = existing_review_view(
+        _request(EDITOR_MODEL, "relevance", context, visual, RelevanceDecision), omitted
+    )
     path = directory / "relevance" / (request_hash(relevance_body) + ".json")
     relevance, relevance_ev = _phase(path, relevance_body, RelevanceDecision, client)
     addresses = {b["address"] for b in context["structural_addresses"]}
@@ -210,6 +214,7 @@ def validate_source_candidate(
             proposal=proposal,
             version="final-privacy-findings/2",
         )
+        body = existing_review_view(body, omitted)
         path = directory / "findings" / (request_hash(body) + ".json")
         classified, classification_ev = _phase(path, body, FinalClassification, client)
         try:
@@ -241,6 +246,7 @@ def validate_source_candidate(
     body = _validation_request(
         context, candidate, proposal, visual + candidate_visual, journal, row["record_sha256"]
     )
+    body = existing_review_view(body, omitted)
     path = directory / "validation" / (request_hash(body) + ".json")
     validation, validation_ev = _phase(path, body, AdmissionValidation, client)
     try:

@@ -1,6 +1,8 @@
 """Protect reviewed publication projections without editing original source records."""
 
 import copy
+import json
+from urllib.parse import quote
 
 import pytest
 from test_source_existing_context import call, prepared
@@ -9,7 +11,12 @@ from html_to_markdown import source_candidate
 from html_to_markdown.curation_renewal_policy import policy_files
 from html_to_markdown.enrichment.analysis import sha
 from html_to_markdown.source_existing_context import compile_source_proposal
-from html_to_markdown.source_export_projection import POLICY_KEY, project_source_export
+from html_to_markdown.source_export_projection import (
+    POLICY_KEY,
+    existing_review_omissions,
+    existing_review_view,
+    project_source_export,
+)
 
 
 def evidence(body, start, end, replacement, item):
@@ -86,3 +93,40 @@ def test_projection_does_not_affect_unspecified_sources():
         project_source_export(body, {"identity": "unrelated"}, {POLICY_KEY: {"specified": {}}})
         == body
     )
+
+
+def test_existing_review_withholds_exact_literal_and_encoded_forms():
+    value = "string:///private-example+payload="
+    body = f"Original value: {value}"
+    item = {"identity": "docs-cloud-f5-com:example", "source_html_sha256": sha("original")}
+    rule = evidence(body, body.index(value), len(body), "VALUE_OMITTED", item)
+    rule["edits"][0]["withhold_in_existing_source_review"] = True
+    omitted = existing_review_omissions(body, item, {POLICY_KEY: {item["identity"]: rule}})
+    direct = {
+        "instructions": "Read the original",
+        "input": [
+            {
+                "type": "input_text",
+                "text": json.dumps({"source": body, "url": quote(value, safe="")}),
+            }
+        ],
+    }
+    revised = existing_review_view(direct, omitted)
+    response = json.loads(revised["input"][0]["text"])
+    assert value in direct["input"][0]["text"]
+    assert response == {
+        "source": "Original value: [example value withheld]",
+        "url": "[example value withheld]",
+    }
+    assert "Do not request or classify those original values." in revised["instructions"]
+    assert existing_review_view(direct, ()) is direct
+
+
+def test_scope_cannot_withhold_a_value_that_remains_in_export():
+    value = "PUBLICATION_VALUE"
+    body = f"{value} and again {value}"
+    item = {"identity": "docs-cloud-f5-com:example", "source_html_sha256": sha("original")}
+    rule = evidence(body, 0, len(value), "omitted", item)
+    rule["edits"][0]["withhold_in_existing_source_review"] = True
+    with pytest.raises(ValueError, match="does not fully omit"):
+        existing_review_omissions(body, item, {POLICY_KEY: {item["identity"]: rule}})
