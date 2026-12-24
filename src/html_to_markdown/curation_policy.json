@@ -44,7 +44,7 @@
       ],
       "review_catalog": {
         "path": "legacy_review.json",
-        "sha256": "d3137a34a277c2a09d198a29121343de155a53db1e8f8f7d095e556fc86cc009"
+        "sha256": "05d687608d3f3aad7cb413a281b56f3cd43d743260424f2338a1b3edec5583bc"
       },
       "scope_patterns": [
         "(?:this|the) (?:is (?:a|the) |guide.*?is |workflow.*?is )legacy (?:workflow|deployment|guide)",
@@ -52,7 +52,7 @@
         "legacy (?:ce|customer edge|secure mesh).{0,50}(?:migration|migrat|rollback)",
         "(?:migrat|compar).{0,80}legacy.{0,80}(?:secure mesh|smsv2|ce sites?)"
       ],
-      "version": "1.0.0"
+      "version": "1.0.1"
     },
     {
       "candidate_detectors": ["\\bfleets?\\b", "secure[ -]mesh", "\\bsmsv[12]\\b", "cloud[ -]sites?", "orchestrat"],
@@ -1900,12 +1900,16 @@
           "url": "https://docs.cloud.f5.com/docs-v2/multi-cloud-network-connect/reference/ce-reg-upg-ref"
         },
         {
+          "accepted_output_sha256": [
+            "7cd4ba6037c31ced427ea5252cea43a00dac42b6556d8706bcea81a3b3816298",
+            "ec55d8b666e1f5bd063e4c7514f3193099ae0f2e66b3f5f85ccf9b3de34bf477"
+          ],
           "block_removals": [],
           "disposition": "keep",
-          "input_sha256": "ef7325edfbfa712f6fbdcbc15d2fde7f27e8a777c2ebc9c0da7b03b22ee83a08",
-          "output_sha256": "ef7325edfbfa712f6fbdcbc15d2fde7f27e8a777c2ebc9c0da7b03b22ee83a08",
-          "reason": "reviewed complete obsolete references, optional notes or enclosing configuration sections; retained procedure is independent",
-          "review_index": 120,
+          "input_sha256": "7cd4ba6037c31ced427ea5252cea43a00dac42b6556d8706bcea81a3b3816298",
+          "output_sha256": "7cd4ba6037c31ced427ea5252cea43a00dac42b6556d8706bcea81a3b3816298",
+          "reason": "independent_curation_validation_required",
+          "review_index": null,
           "url": "https://docs.cloud.f5.com/docs-v2/multi-cloud-network-connect/reference/ce-site-size-ref"
         },
         {
@@ -2971,7 +2975,7 @@
         {
           "block_removals": [
             {
-              "location": "##### Code is community submitted, community supported, and recognized as \u2018Use At Your Own Risk\u2019.@1:paragraph:54",
+              "location": "##### Code is community submitted, community supported, and recognized as ‘Use At Your Own Risk’.@1:paragraph:54",
               "sha256": "a6142834cf9a58dcfefda8c08247a9ea90bbc7767b7b973a1c3a57ef2034ae26"
             }
           ],
@@ -4431,7 +4435,7 @@
         {
           "block_removals": [
             {
-              "location": "## F5 Distributed Cloud Services to\u00a0enforce unified security policies across the distributed workloads@1:paragraph:13",
+              "location": "## F5 Distributed Cloud Services to enforce unified security policies across the distributed workloads@1:paragraph:13",
               "sha256": "fc4c085fcd6e99666a18f3eb649af3200b15059bfc69e3eb65710bae723d3012"
             }
           ],
@@ -4820,7 +4824,7 @@
         {
           "block_removals": [
             {
-              "location": "## **Introduction**@1/### [Part 2 \u2013 Deployment Guide](https://community.f5.com/topic/313121)@1/#### Multi-Cluster, Multi-Cloud Networking (MCN) for Kubernetes with F5 Distributed Cloud (~15min)@1:paragraph:16",
+              "location": "## **Introduction**@1/### [Part 2 – Deployment Guide](https://community.f5.com/topic/313121)@1/#### Multi-Cluster, Multi-Cloud Networking (MCN) for Kubernetes with F5 Distributed Cloud (~15min)@1:paragraph:16",
               "sha256": "039e5ed9b09b7cc6634bc73f28d9eb9d11c42abfeface05c3514e8ab52bf58b2"
             }
           ],
@@ -5912,6 +5916,21 @@
           "reason": "reviewed complete obsolete references, optional notes or enclosing configuration sections; retained procedure is independent",
           "review_index": null,
           "url": "https://www.f5.com/products/distributed-cloud-services/dns-load-balancer"
+        },
+        {
+          "accepted_output_sha256": [
+            "82839903b5de21875bc444dca5b0ec02ce5de94f7ac8c192c1cc5321cb4fa87d",
+            "b843e2bf3c04c26d2a81145774a204995abd0aaa5d7c34ffc9344172828f4b56"
+          ],
+          "block_removals": [],
+          "disposition": "keep",
+          "input_sha256": "82839903b5de21875bc444dca5b0ec02ce5de94f7ac8c192c1cc5321cb4fa87d",
+          "output_sha256": "82839903b5de21875bc444dca5b0ec02ce5de94f7ac8c192c1cc5321cb4fa87d",
+          "reason": "independently_validated_current_source",
+          "renewal_binding_sha256": "7a0af9d9bd61f3dd8144d9862c5cb7829441de9e1eae47783d3eb05242e07213",
+          "renewal_validation_sha256": "f953453767279d7657afb8b57c23de9644778bbfdc6e0444452c0626e5a76c34",
+          "review_index": null,
+          "url": "https://my.f5.com/manage/s/article/K000147794"
         }
       ],
       "evidence_inputs": [
@@ -14351,6 +14370,60 @@
           ],
           "reason": "Independently verified current documentation media placement",
           "sha256": "ddfa94742f26c96e2a93d10f97d6aa1ea2bb4768eb2e10cff6f8efb50aeef1f4"
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://community.f5.com/t/76269"],
+          "reason": "independently verified unchanged native media for the authored current procedure",
+          "sha256": "33de70765d1eeeb972e20d05d4a6cf6f7732cceeefc0e9ed91f0a6d820d3824c"
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://community.f5.com/t/76269"],
+          "reason": "independently verified unchanged native media for the authored current procedure",
+          "sha256": "784c9378052f7742e59d94b081fd25b3046bde11cad30bcaa07ffba06a4d5396"
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://community.f5.com/t/76269"],
+          "reason": "independently verified unchanged native media for the authored current procedure",
+          "sha256": "bf4d754fc5b7994f212505e26b7bdee39335a8ba1cfed2c9b73abfb0debf48f3"
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://community.f5.com/t/76269"],
+          "reason": "independently verified unchanged native media for the authored current procedure",
+          "sha256": "cdabb62cccbb0bbabcbb8b6118d2ef08d200b3ab11a9dd96c106c4af6ebf5605"
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://docs.cloud.f5.com/docs-v2/distributed-apps/how-to/app-mgnt/container-registry"],
+          "reason": "Independent native comparison verified the privacy-bounded transformation preserves the current authored registry step",
+          "sha256": "ee350422c576b3bd8bf292373f04ef91752129a7650d2231d771e87148aaeb45"
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://docs.cloud.f5.com/docs-v2/distributed-apps/how-to/app-mgnt/container-registry"],
+          "reason": "Independent native comparison verified the privacy-bounded transformation preserves the current authored registry step",
+          "sha256": "7597e738d7a98e8146d5bfc234d5b8cc8f8f37dc92ba981b5f978cc5513bb0ee"
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://docs.cloud.f5.com/docs-v2/distributed-apps/how-to/app-mgnt/container-registry"],
+          "reason": "Independent native comparison verified the privacy-bounded transformation preserves the current authored registry step",
+          "sha256": "48916f2b032411aefd730ee47670a5a3c3c14f00662f84238e30454270fbb0dc"
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://docs.cloud.f5.com/docs-v2/distributed-apps/how-to/app-mgnt/container-registry"],
+          "reason": "Independent native comparison verified the privacy-bounded transformation preserves the current authored registry step",
+          "sha256": "7d31f17935495d1de7b85a84b3b0a52ff384701042441f710bf608ed968cfdfd"
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://docs.cloud.f5.com/docs-v2/distributed-apps/how-to/app-mgnt/container-registry"],
+          "reason": "Independent native comparison verified the privacy-bounded transformation preserves the current authored registry step",
+          "sha256": "1b1b74acfd91be473d3309b9ef53f932aefeaf90bb52f94bb549cd8bdec7af03"
         }
       ],
       "retired_identities": [
@@ -14455,7 +14528,7 @@
         "https://f5-sales-demo.github.io/api-specs-enriched/api-reference/sites/operations/vesioschemaviewssecuremesh_siteapilist/",
         "https://f5-sales-demo.github.io/api-specs-enriched/api-reference/sites/operations/vesioschemaviewssecuremesh_siteapireplace/"
       ],
-      "version": "1.0.1"
+      "version": "1.0.2"
     },
     {
       "candidate_detectors": ["\\bapp[_ -]?stack\\b", "\\bvolt[_ -]?stack\\b", "vesioschemaviewsvoltstack_siteapi"],
@@ -14484,9 +14557,9 @@
       ],
       "review_catalog": {
         "path": "appstack_review.json",
-        "sha256": "38fd1e462da9fced19bba4e77e2781031d957167475ddf1f6fee089e8764f8db"
+        "sha256": "2181b59aab31096b516122df339c9501ad4f7628f92d547f5f90b37e65d86fd5"
       },
-      "version": "1.0.0"
+      "version": "1.0.1"
     },
     {
       "candidate_detectors": ["vesctl"],
@@ -14521,9 +14594,9 @@
       ],
       "review_catalog": {
         "path": "vesctl_review.json",
-        "sha256": "647fb063814cfc32e73f4c661094f6f3fadea7b22b62ed601eac07d3c298da05"
+        "sha256": "227ed9bc67f23761c14743e4c1241760c64824aa206639e8fb1904e63f9551e3"
       },
-      "version": "1.1.0"
+      "version": "1.1.1"
     },
     {
       "baseline_reviewed_urls": [
@@ -14583,7 +14656,30 @@
         "retain independent cloud infrastructure and current API examples",
         "omit only when no substantive independent explanation remains"
       ],
-      "documents": [],
+      "documents": [
+        {
+          "accepted_output_sha256": ["b843e2bf3c04c26d2a81145774a204995abd0aaa5d7c34ffc9344172828f4b56"],
+          "block_removals": [],
+          "disposition": "keep",
+          "input_sha256": "b843e2bf3c04c26d2a81145774a204995abd0aaa5d7c34ffc9344172828f4b56",
+          "output_sha256": "b843e2bf3c04c26d2a81145774a204995abd0aaa5d7c34ffc9344172828f4b56",
+          "reason": "independently_validated_current_source",
+          "renewal_binding_sha256": "7a0af9d9bd61f3dd8144d9862c5cb7829441de9e1eae47783d3eb05242e07213",
+          "renewal_validation_sha256": "f953453767279d7657afb8b57c23de9644778bbfdc6e0444452c0626e5a76c34",
+          "review_index": null,
+          "url": "https://my.f5.com/manage/s/article/K000147794"
+        },
+        {
+          "accepted_output_sha256": ["ec55d8b666e1f5bd063e4c7514f3193099ae0f2e66b3f5f85ccf9b3de34bf477"],
+          "block_removals": [],
+          "disposition": "keep",
+          "input_sha256": "ec55d8b666e1f5bd063e4c7514f3193099ae0f2e66b3f5f85ccf9b3de34bf477",
+          "output_sha256": "ec55d8b666e1f5bd063e4c7514f3193099ae0f2e66b3f5f85ccf9b3de34bf477",
+          "reason": "independent_curation_validation_required",
+          "review_index": null,
+          "url": "https://docs.cloud.f5.com/docs-v2/multi-cloud-network-connect/reference/ce-site-size-ref"
+        }
+      ],
       "evidence_inputs": [
         {
           "path": "terraform_destination_catalog.json",
@@ -15562,6 +15658,36 @@
           "reason": "visually reviewed independent architecture, console, or telemetry media",
           "sha256": "ffd365a1262092773b1eeda34ffb5e0cd4dd09854b2af254be4d7ad64af719db",
           "source_documents": ["community-f5-com/t/70890/index.md"]
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://community.f5.com/t/76269"],
+          "reason": "independently verified unchanged authored media after Terraform provider retirement",
+          "sha256": "33de70765d1eeeb972e20d05d4a6cf6f7732cceeefc0e9ed91f0a6d820d3824c"
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://community.f5.com/t/76269"],
+          "reason": "independently verified unchanged authored media after Terraform provider retirement",
+          "sha256": "784c9378052f7742e59d94b081fd25b3046bde11cad30bcaa07ffba06a4d5396"
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://community.f5.com/t/76269"],
+          "reason": "independently verified unchanged authored media after Terraform provider retirement",
+          "sha256": "bf4d754fc5b7994f212505e26b7bdee39335a8ba1cfed2c9b73abfb0debf48f3"
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://community.f5.com/t/76269"],
+          "reason": "independently verified unchanged authored media after Terraform provider retirement",
+          "sha256": "cdabb62cccbb0bbabcbb8b6118d2ef08d200b3ab11a9dd96c106c4af6ebf5605"
+        },
+        {
+          "disposition": "keep",
+          "documents": ["https://community.f5.com/t/76269"],
+          "reason": "independently verified unchanged authored media after Terraform provider retirement",
+          "sha256": "e38238369f8de075178814da5f060f6d2c5a6407c06112ce8a2f358bc011183e"
         }
       ],
       "minimum_independent_words": 25,
@@ -15600,14 +15726,14 @@
           "input_sha256": "bc00b2a709687f497ce66099550caf5bed8c3544327d95a2ffaeca39e0317235",
           "remove_sections": ["## XC WAF + BIG-IP Advanced WAF Workflow", "## Conclusion"],
           "remove_text_patterns": [
-            "(?m)^Here\\ in\\ our\\ first\\ example\\ solution,\\ we\\ will\\ be\\ using\\ Terraform\\ to\\ deploy\\ an\\ application\\ server\\ running\\ the\\ OWASP\\ Juice\\ Shop\\ application\\ serviced\\ by\\ a\\ F5\\ BIG\\-IP\\ Advanced\\ WAF\\ Virtual\\ Edition\\.\u00a0\\ We\\ will\\ supplement\\ this\\ with\\ F5\\ Distributed\\ Cloud\\ Web\\ App\\ and\\ API\\ Protection\\ to\\ provide\\ complimentary\\ security\\ at\\ the\\ edge\\.\u00a0\\ Everything\\ will\\ be\\ tied\\ together\\ using\\ GitHub\\ Actions\\ for\\ CI/CD\\ and\\ Terraform\\ Cloud\\ to\\ maintain\\ state\\.\\n\\n"
+            "(?m)^Here\\ in\\ our\\ first\\ example\\ solution,\\ we\\ will\\ be\\ using\\ Terraform\\ to\\ deploy\\ an\\ application\\ server\\ running\\ the\\ OWASP\\ Juice\\ Shop\\ application\\ serviced\\ by\\ a\\ F5\\ BIG\\-IP\\ Advanced\\ WAF\\ Virtual\\ Edition\\. \\ We\\ will\\ supplement\\ this\\ with\\ F5\\ Distributed\\ Cloud\\ Web\\ App\\ and\\ API\\ Protection\\ to\\ provide\\ complimentary\\ security\\ at\\ the\\ edge\\. \\ Everything\\ will\\ be\\ tied\\ together\\ using\\ GitHub\\ Actions\\ for\\ CI/CD\\ and\\ Terraform\\ Cloud\\ to\\ maintain\\ state\\.\\n\\n"
           ]
         },
         "https://community.f5.com/t/71413": {
           "input_sha256": "9cb3ce963efcce42452adac2d6aeca4872fd4fd3d7f34539ca92826d62e46917",
           "remove_sections": ["## XC WAF + NGINX App Protect WAF Workflow", "## Conclusion:"],
           "remove_text_patterns": [
-            "(?m)^Here\\ in\\ this\\ example\\ solution,\\ we\\ will\\ be\\ using\\ Terraform\\ to\\ deploy\\ an\\ AWS\\ Elastic\\ Kubernetes\\ Service\\ \\(EKS\\)\\ cluster\\ running\\ the\\ Arcadia\\ Finance\\ test\\ web\\ application\\ serviced\\ by\\ F5\\ NGINX\\ Ingress\\ Controller\\ for\\ Kubernetes\u00a0and\\ protected\\ by\\ F5\\ NGINX\\ App\\ Protect\\ WAF\\ and\\ API\\ Protection\\.\u00a0\\ We\\ will\\ supplement\\ this\\ with\\ F5\\ Distributed\\ Cloud\\ Web\\ App\\ and\\ API\\ Protection\\ to\\ provide\\ complimentary\\ security\\ at\\ the\\ edge\\.\u00a0\\ Everything\\ will\\ be\\ tied\\ together\\ using\\ GitHub\\ Actions\\ for\\ CI/CD\\ and\\ Terraform\\ Cloud\\ to\\ maintain\\ state\\.\\n\\n"
+            "(?m)^Here\\ in\\ this\\ example\\ solution,\\ we\\ will\\ be\\ using\\ Terraform\\ to\\ deploy\\ an\\ AWS\\ Elastic\\ Kubernetes\\ Service\\ \\(EKS\\)\\ cluster\\ running\\ the\\ Arcadia\\ Finance\\ test\\ web\\ application\\ serviced\\ by\\ F5\\ NGINX\\ Ingress\\ Controller\\ for\\ Kubernetes and\\ protected\\ by\\ F5\\ NGINX\\ App\\ Protect\\ WAF\\ and\\ API\\ Protection\\. \\ We\\ will\\ supplement\\ this\\ with\\ F5\\ Distributed\\ Cloud\\ Web\\ App\\ and\\ API\\ Protection\\ to\\ provide\\ complimentary\\ security\\ at\\ the\\ edge\\. \\ Everything\\ will\\ be\\ tied\\ together\\ using\\ GitHub\\ Actions\\ for\\ CI/CD\\ and\\ Terraform\\ Cloud\\ to\\ maintain\\ state\\.\\n\\n"
           ]
         },
         "https://community.f5.com/t/71704": {
@@ -15619,7 +15745,7 @@
           "input_sha256": "215cd8e4495bc00cffe38eb90c87742a713e32f98e2294e9832b6a40c93e2490",
           "remove_sections": ["## XC WAF + BIG-IP Advanced WAF Workflow", "## **Conclusion**"],
           "remove_text_patterns": [
-            "(?m)^Here\\ in\\ our\\ fourth\\ example\\ solution,\\ we\\ will\\ be\\ using\\ Terraform\\ to\\ deploy\\ an\\ application\\ server\\ running\\ the\\ OWASP\\ Juice\\ Shop\\ application\\ serviced\\ by\\ a\\ F5\\ BIG\\-IP\\ Advanced\\ WAF\\ Virtual\\ Edition\\.\u00a0\\ We\\ will\\ supplement\\ this\\ with\\ F5\\ Distributed\\ Cloud\\ Web\\ App\\ and\\ API\\ Protection\\ to\\ provide\\ BOT\\ and\\ DDoS\\ Defense\\ at\\ the\\ Edge\\.\u00a0\\ Everything\\ will\\ be\\ tied\\ together\\ using\\ GitHub\\ Actions\\ for\\ CI/CD\\ and\\ Terraform\\ Cloud\\ to\\ maintain\\ state\\.\\n\\n"
+            "(?m)^Here\\ in\\ our\\ fourth\\ example\\ solution,\\ we\\ will\\ be\\ using\\ Terraform\\ to\\ deploy\\ an\\ application\\ server\\ running\\ the\\ OWASP\\ Juice\\ Shop\\ application\\ serviced\\ by\\ a\\ F5\\ BIG\\-IP\\ Advanced\\ WAF\\ Virtual\\ Edition\\. \\ We\\ will\\ supplement\\ this\\ with\\ F5\\ Distributed\\ Cloud\\ Web\\ App\\ and\\ API\\ Protection\\ to\\ provide\\ BOT\\ and\\ DDoS\\ Defense\\ at\\ the\\ Edge\\. \\ Everything\\ will\\ be\\ tied\\ together\\ using\\ GitHub\\ Actions\\ for\\ CI/CD\\ and\\ Terraform\\ Cloud\\ to\\ maintain\\ state\\.\\n\\n"
           ]
         },
         "https://community.f5.com/t/72064": {
@@ -15645,7 +15771,7 @@
         "https://community.f5.com/t/72590": {
           "input_sha256": "648f555ed1d9ebb45245be0c6e46dd76045738f501865da26cbdef411db67425",
           "remove_text_patterns": [
-            "(?m)^Also,\\ note\\ that\\ there\\ are\\ \\(A\\)\\ Step\\-by\\-step\\ Console\\-based\\ instructions\\ and\\ \\(B\\)\\ a\u00a0Set\\ of\\ Terraform\\ scripts\u00a0for\\ either\\ public\\ cloud\\.\\n\\n",
+            "(?m)^Also,\\ note\\ that\\ there\\ are\\ \\(A\\)\\ Step\\-by\\-step\\ Console\\-based\\ instructions\\ and\\ \\(B\\)\\ a Set\\ of\\ Terraform\\ scripts for\\ either\\ public\\ cloud\\.\\n\\n",
             "(?m)^The\\ first\\ section\\ outlines\\ using\\ an\\ HTTP\\ Load\\ Balancer\\ to\\ deliver\\ a\\ front\\-end\\ portal\\ in\\ Cloud\\ A\\ by\\ leveraging\\ Terraform\\ scripts\\ to\\ simplify\\ the\\ deployment\\.\\ A\\ DNS\\ tool\\ is\\ also\\ used\\ to\\ assist\\ with\\ generating\\ a\\ domain\\ entry\\ and\\ a\\ certificate\\.\\ This\\ module\\ demonstrates\\ SSL\\ offloading\\ and\\ reducing\\ the\\ web\\ server\\ processing\\ of\\ decrypting\\ SSL\\ traffic\\.\\ The\\ resulting\\ core\\ app\\ will\\ provide\\ a\\ starting\\ point\\ for\\ our\\ multi\\-cloud\\ networking\\ as\\ it\\ will\\ contain\\ placeholders\\ for\\ a\\ few\\ features\\ that\\ will\\ be\\ activated\\ in\\ subsequent\\ modules\\.\\n\\n",
             "(?m)^The\\ second\\ section\\ walks\\ through\\ the\\ steps\\ to\\ connect\\ the\\ Refer\\-a\\-Friend\\ Widget\\ running\\ in\\ Cloud\\ B\\ to\\ the\\ core\\ app\\ deployed\\ in\\ the\\ previous\\ step\\ using\\ an\\ HTTP\\ Load\\ Balancer\\ \\(Layer\\ 7\\)\\.\\ Again,\\ Terraform\\ scripts\\ will\\ simplify\\ the\\ deployment\\ of\\ the\\ app\\ services\\ in\\ a\\ different\\ cloud\\ provider\\.\\ It\\ is\\ recommended\\ to\\ use\\ different\\ providers\\ for\\ Clouds\\ A\\ and\\ B,\\ to\\ simulate\\ true\\ multi\\-cloud\\ capabilities\\.\\n\\n",
             "(?m)^\\*\\*Deployment of Core App & Front-end Portal\\*\\* in Cloud A\\n\\n",
@@ -15690,11 +15816,11 @@
         "https://community.f5.com/t/73450": {
           "input_sha256": "e7cec1b158a86ae7656ea3b57911b4768d2f2ccc93f9a8dc50c91f49d46f0895",
           "remove_text_patterns": [
-            "(?m)^\\*In\\ some\\ cases\\ using\\ Terraform\\ for\\ XC\\ will\\ be\\ best\\ as\\ XC\u00a0\\ has\\ strong\\ Terraform\\ support\\ as\\ seen\\ at\\ the\\ link\\ below\\.\\ Ansible\\ can\\ also\\ be\\ used\\ but\\ XC\\ does\\ not\\ have\\ many\\ developed\\ Ansible\\ modules,\\ so\\ in\\ many\\ cases\\ the\\ Ansible\\ URI\\ module\\ will\\ need\\ to\\ be\\ used\\ and\\ the\\ Ansible\\ URI\\ module\\ \\(\\[ansible\\.builtin\\.uri\\ module\\ \u2013\\ Interacts\\ with\\ webservices\\ \u2014\\ Ansible\\ Documentation\\]\\(https://docs\\.ansible\\.com/ansible/latest/collections/ansible/builtin/uri_module\\.html\\)\\)\\ in\\ the\\ backgroung\\ is\\ just\\ the\\ python\\ requests\\ or\\ http\\.client\\ module,\\ as\\ Ansible\\ is\\ python\\ in\\ the\\ background,\\ so\\ better\\ use\\ python\\ directly\\ in\\ that\\ case\\.\\*\\n\\n",
+            "(?m)^\\*In\\ some\\ cases\\ using\\ Terraform\\ for\\ XC\\ will\\ be\\ best\\ as\\ XC \\ has\\ strong\\ Terraform\\ support\\ as\\ seen\\ at\\ the\\ link\\ below\\.\\ Ansible\\ can\\ also\\ be\\ used\\ but\\ XC\\ does\\ not\\ have\\ many\\ developed\\ Ansible\\ modules,\\ so\\ in\\ many\\ cases\\ the\\ Ansible\\ URI\\ module\\ will\\ need\\ to\\ be\\ used\\ and\\ the\\ Ansible\\ URI\\ module\\ \\(\\[ansible\\.builtin\\.uri\\ module\\ –\\ Interacts\\ with\\ webservices\\ —\\ Ansible\\ Documentation\\]\\(https://docs\\.ansible\\.com/ansible/latest/collections/ansible/builtin/uri_module\\.html\\)\\)\\ in\\ the\\ backgroung\\ is\\ just\\ the\\ python\\ requests\\ or\\ http\\.client\\ module,\\ as\\ Ansible\\ is\\ python\\ in\\ the\\ background,\\ so\\ better\\ use\\ python\\ directly\\ in\\ that\\ case\\.\\*\\n\\n",
             "(?m)^\\*\\*\\*XC\\ Terraform:\\*\\*\\*\\n\\n",
             "(?m)^\\[Terraform\\ \\|\\ F5\\ Distributed\\ Cloud\\ Tech\\ Docs\\]\\(https://docs\\.cloud\\.f5\\.com/docs/how\\-to/volterra\\-automation\\-tools/terraform\\)\\n\\n",
-            "(?m)^\\[F5\\ Distributed\\ Cloud\\ WAAP\\ deployment\\ with\\ Terrafor\u2026\\ \\-\\ DevCentral\\]\\(https://community\\.f5\\.com/topic/292625\\)\\n\\n",
-            "(?m)^\\[Using\\ Terraform\\ and\\ F5\u00ae\\ Distributed\\ Cloud\\ Mesh\\ to\\ \u2026\\ \\-\\ DevCentral\\]\\(https://community\\.f5\\.com/topic/287117\\)\\n\\n"
+            "(?m)^\\[F5\\ Distributed\\ Cloud\\ WAAP\\ deployment\\ with\\ Terrafor…\\ \\-\\ DevCentral\\]\\(https://community\\.f5\\.com/topic/292625\\)\\n\\n",
+            "(?m)^\\[Using\\ Terraform\\ and\\ F5®\\ Distributed\\ Cloud\\ Mesh\\ to\\ …\\ \\-\\ DevCentral\\]\\(https://community\\.f5\\.com/topic/287117\\)\\n\\n"
           ]
         },
         "https://community.f5.com/t/74264": {
@@ -15740,13 +15866,13 @@
             "(?m)^Scaling\\ infrastructure\\ efficiently\\ while\\ maintaining\\ operational\\ simplicity\\ is\\ a\\ critical\\ challenge\\ for\\ modern\\ enterprises\\.\\ This\\ comprehensive\\ guide\\ presents\\ the\\ foundation\\ for\\ a\\ fully\\ automated\\ Terraform\\ solution\\ for\\ deploying\\ F5\\ Distributed\\ Cloud\\ \\(F5XC\\)\\ Customer\\ Edge\\ \\(CE\\)\\ nodes\\ on\\ AWS\\.\\ It\\ scales\\ seamlessly\\ from\\ single\\-node\\ proof\\-of\\-concepts\\ to\\ multi\\-node\\ production\\ deployments\\.\\n\\n",
             "(?m)^Through\\ Infrastructure\\ as\\ Code\\ automation,\\ this\\ project\\ eliminates\\ manual\\ configuration\\ overhead,\\ ensures\\ consistent\\ deployments,\\ and\\ enables\\ teams\\ to\\ scale\\ their\\ application\\ delivery\\ infrastructure\\ on\\-demand\\ with\\ simple\\ variable\\ changes\\.\\n\\n",
             "(?ms)^```auto\\n# In the Terraform configuration\\n.*?\\n```\\n\\n",
-            "(?m)^Whether\\ you\u2019re\\ building\\ a\\ proof\\ of\\ concept\\ with\\ a\\ single\\ node\\ or\\ deploying\\ a\\ global,\\ multi\\-region\\ application\\ delivery\\ network,\\ this\\ Terraform\\ project\\ provides\\ the\\ flexibility\\ and\\ security\\ needed\\ for\\ modern\\ cloud\\-native\\ applications\\.\\ The\\ modular\\ design\\ allows\\ teams\\ to\\ start\\ simple\\ and\\ scale\\ up\\ as\\ requirements\\ grow,\\ while\\ maintaining\\ consistent\\ security\\ and\\ operational\\ patterns\\.\\n\\n"
+            "(?m)^Whether\\ you’re\\ building\\ a\\ proof\\ of\\ concept\\ with\\ a\\ single\\ node\\ or\\ deploying\\ a\\ global,\\ multi\\-region\\ application\\ delivery\\ network,\\ this\\ Terraform\\ project\\ provides\\ the\\ flexibility\\ and\\ security\\ needed\\ for\\ modern\\ cloud\\-native\\ applications\\.\\ The\\ modular\\ design\\ allows\\ teams\\ to\\ start\\ simple\\ and\\ scale\\ up\\ as\\ requirements\\ grow,\\ while\\ maintaining\\ consistent\\ security\\ and\\ operational\\ patterns\\.\\n\\n"
           ],
           "replace_headings": {
             "## Implementation Guide: From Prerequisites to Deployment": "## AWS infrastructure context"
           },
           "replace_text": {
-            "Before deploying F5XC CE nodes using this Terraform configuration, you need to establish the foundational AWS infrastructure. This solution follows a bring-your-own-infrastructure model where the Terraform configuration does **NOT** create VPCs, subnets, or NAT Gateways\u2014these must exist before deployment.": "Customer Edge nodes require existing AWS networking. The VPC, subnets, and NAT Gateway must be available before CE deployment."
+            "Before deploying F5XC CE nodes using this Terraform configuration, you need to establish the foundational AWS infrastructure. This solution follows a bring-your-own-infrastructure model where the Terraform configuration does **NOT** create VPCs, subnets, or NAT Gateways—these must exist before deployment.": "Customer Edge nodes require existing AWS networking. The VPC, subnets, and NAT Gateway must be available before CE deployment."
           }
         },
         "https://community.f5.com/t/77115": {
@@ -15754,7 +15880,7 @@
           "remove_sections": [
             "## DevSecOps in practice",
             "## The pipeline",
-            "## What\u2019s in the repo",
+            "## What’s in the repo",
             "## Try it",
             "## Contribute",
             "## **Resources:**"
@@ -15768,7 +15894,7 @@
           "remove_sections": [
             "## DevSecOps in practice for UC4",
             "## The pipeline",
-            "## What\u2019s in the repo",
+            "## What’s in the repo",
             "## Try it",
             "## Contribute"
           ],
@@ -15782,7 +15908,7 @@
           "remove_sections": [
             "## DevSecOps in practice for UC2",
             "## The pipeline",
-            "## What\u2019s in the repo",
+            "## What’s in the repo",
             "## Try it",
             "## Contribute",
             "## **Resources:**"
@@ -15838,7 +15964,7 @@
         "https://community.f5.com/t/77208": "F5 ADSP architecture with F5 XC and NGINX Gateway Fabric",
         "https://community.f5.com/t/77211": "F5 ADSP architecture with F5 XC and NGINX"
       },
-      "version": "1.0.0"
+      "version": "1.0.1"
     }
   ],
   "version": "1.3.0"
