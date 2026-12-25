@@ -168,6 +168,53 @@ def test_source_only_located_limitation(case: Case, monkeypatch: pytest.MonkeyPa
     validate(case)
 
 
+@pytest.mark.parametrize(
+    ("phase", "changes", "indices"),
+    [
+        ("relevancedecision", {}, []),
+        ("relevancedecision", {}, [0]),
+        ("relevancedecision", {"binding": {"input_kind": "fresh_capture"}}, []),
+        ("relevancedecision", {"source_article_html": "<p>HTML</p>"}, []),
+        ("relevancedecision", {"source_limitation": ""}, []),
+        ("relevancedecision", {"candidate": {}}, []),
+        ("relevancedecision", {"curation_candidate": {}}, []),
+        ("privacydecision", {}, []),
+    ],
+)
+def test_stage_note_does_not_account_for_uncertainty(
+    case: Case,
+    monkeypatch: pytest.MonkeyPatch,
+    phase: str,
+    changes: dict[str, Any],
+    indices: list[int],
+) -> None:
+    case.body["text"]["format"]["name"] = phase
+    payload = {
+        "binding": {"input_kind": "retained_verified_baseline"},
+        "source_article_html": "",
+        "source_limitation": "Archived scope.",
+        **changes,
+    }
+    monkeypatch.setattr(limits, "_payload", lambda _body: payload)
+    existing = case.validation.known_source_limitations[0]
+    note = existing.model_copy(
+        update={
+            "category": "documented_stage_limit",
+            "unresolved_indices": indices,
+            "regions": [],
+            "reason": "HTML is outside the archived relevance input.",
+        }
+    )
+    case.validation = case.validation.model_copy(
+        update={"known_source_limitations": [existing, note]}
+    )
+    if phase == "relevancedecision" and not (changes or indices):
+        validate(case)
+    else:
+        with pytest.raises(ValueError, match="unlocated source uncertainty"):
+            validate(case)
+
+
 def test_changed_candidate_rejected(case: Case) -> None:
     case.body["input"][0]["content"][1]["image_url"] = image_url(changed=True)
     with pytest.raises(ValueError, match="changed or unpaired"):

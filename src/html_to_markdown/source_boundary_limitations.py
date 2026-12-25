@@ -198,8 +198,25 @@ def validate_limits(
     part: dict[str, Any],
     body: dict[str, Any],
 ) -> None:
-    """Keep ordinary source limitations bound to independently checked native regions."""
-    _validate_limits(value, analysis, plan, part, body, lambda limitation: bool(limitation.regions))
+    """Require locations for uncertainty and retain informational baseline relevance notes."""
+    payload = _payload(body)
+    notes_allowed = (
+        body["text"]["format"]["name"] == "relevancedecision"
+        and payload.get("binding", {}).get("input_kind") == "retained_verified_baseline"
+        and payload.get("source_article_html") == ""
+        and bool(payload.get("source_limitation"))
+        and not {"candidate", "curation_candidate"}.intersection(payload)
+    )
+
+    def located_or_informational(limitation: Limitation) -> bool:
+        # A stage note cannot supply coverage for any unresolved observation.
+        return bool(limitation.regions) or (
+            notes_allowed
+            and limitation.category == "documented_stage_limit"
+            and not limitation.unresolved_indices
+        )
+
+    _validate_limits(value, analysis, plan, part, body, located_or_informational)
 
 
 # pylint: disable-next=too-many-locals,too-many-branches
