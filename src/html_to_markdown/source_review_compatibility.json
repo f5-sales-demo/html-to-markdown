@@ -1,5 +1,5 @@
 {
-  "controller_sha256": "ec34f1a7579863e5a8ff914f58ce5cf327ddf87dc64923acbbbb09ad5d816ecf",
+  "controller_sha256": "ba4f8fde30d0c30596c7a6850f332cd8f76e2e5fc50b1c4c26ae423a62d0d76f",
   "previous": [
     {
       "controller_sha256": "02df33e0a195dfed6570b713c7207c1326d075bb8d448db3acd2acb9d3a17e0b",
@@ -392,6 +392,13 @@
       "software_tag": "v1.14.105",
       "source_commit": "b9a355628f0093ca5064b0c3d23e329649f952ec",
       "wheel_sha256": "d0976558dbf50dc712f8f5f3dd1a4baf822c7e2c57e9249017394df51900f045"
+    },
+    {
+      "controller_sha256": "ec34f1a7579863e5a8ff914f58ce5cf327ddf87dc64923acbbbb09ad5d816ecf",
+      "request_context_sha256": "20d05c58554e15ea4035b158f51d5c5f7342e0a9c964c2b647e637e1a30d2f75",
+      "software_tag": "v1.14.106",
+      "source_commit": "d853ff8a371f42da2ee14fdfc74525ff8f48c54f",
+      "wheel_sha256": "eafee38b254810a97080e8e883bd87084983544b858373889192abffd953b05b"
     }
   ],
   "schema_version": 1

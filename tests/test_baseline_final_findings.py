@@ -11,8 +11,10 @@ from test_source_native_boundaries import evidence
 from html_to_markdown import baseline_final_findings as final
 from html_to_markdown import baseline_late_validation as late
 from html_to_markdown import baseline_source_review as source
+from html_to_markdown.baseline_review_renewal import prepare_existing_proposal
 from html_to_markdown.curation import json_bytes
 from html_to_markdown.enrichment.analysis import sha
+from html_to_markdown.source_phase_bindings import privacy_context
 from html_to_markdown.source_review import CREDENTIALS, FindingDecision
 
 
@@ -145,3 +147,54 @@ def test_final_classifier_cannot_approve_credential_finding(prepared, monkeypatc
     with pytest.raises(ValueError, match="credential enforcement"):
         late.validate_existing_baseline(output, record, Client())
     assert record.read_bytes() == original
+
+
+@pytest.mark.parametrize("historical", ["valid", "different_source", "unresolved"])
+def test_verify_historical_final_rendering_before_current_review(prepared, historical):
+    _, output, record, _ = prepared
+    original = json.loads(record.read_bytes())
+    context, visual, proposal = late._context(output, original)  # pylint: disable=protected-access
+    capture = output / original["source"]
+    candidate, candidate_visual, _, _ = final._compile(  # pylint: disable=protected-access
+        capture, output, original, context, proposal
+    )
+    prior_candidate = {**candidate, "body": candidate["body"] + "\nHistorical rendering.\n"}
+    prior_context = privacy_context(context)
+    if historical == "different_source":
+        prior_context = {**prior_context, "body": prior_context["body"] + "\nDifferent source."}
+    body = final.final_request(
+        prior_context,
+        prior_candidate,
+        visual + candidate_visual,
+        original["privacy_feedback"],
+        proposal=proposal,
+        version=final.VERSION_TWO,
+    )
+    old_client = Client(unresolved=historical == "unresolved")
+    original["phases"]["privacy_reconciliation"] = old_client.execute(body).model_dump(mode="json")
+    pending = prepare_existing_proposal(
+        output,
+        original,
+        original["binding"],
+        late._execution_digest(),  # pylint: disable=protected-access
+    )
+    assert pending is not None
+    record.write_bytes(json_bytes(pending))
+    client = Client()
+    if historical != "valid":
+        with pytest.raises(ValueError):
+            late.validate_existing_baseline(output, record, client)
+        assert not client.calls and record.read_bytes() == json_bytes(pending)
+        return
+    verified = late.validate_existing_baseline(output, record, client)
+    assert verified["phases"] == original["phases"]
+    assert verified["privacy_feedback"] == original["privacy_feedback"]
+    assert [request["text"]["format"]["name"] for request in client.calls] == [
+        "finalclassification",
+        "admissionvalidation",
+    ]
+    response = verified["existing_final_classification_evidence"]
+    assert (
+        response["request_sha256"] != original["phases"]["privacy_reconciliation"]["request_sha256"]
+    )
+    assert late.validate_existing_baseline(output, record, None) == verified
