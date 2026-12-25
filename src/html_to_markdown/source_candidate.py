@@ -171,7 +171,7 @@ def render_source_proposal(
     policy = load_curation_policy().raw
     body = project_source_export(body, item, policy)
     changes = {change.source_sha256: change for change in proposal.media_changes}
-    media_export = reviewed_media_export(item, policy)
+    media_export = reviewed_media_export(item, policy, binding=context.get("binding"))
     if (
         len(changes) != len(proposal.media_changes)
         or changes.keys() - context["media"].keys()
@@ -301,7 +301,11 @@ def render_source_proposal(
         "file_hashes": {path: sha(data) for path, data in sorted(files.items())},
         **({"ocr_edit_guards": ocr_guards} if ocr_guards is not None else {}),
         **({"inline_media_values": inline_values} if inline_values is not None else {}),
-        **({"reviewed_source_media_export": media_export.model_dump()} if media_export else {}),
+        **(
+            {"reviewed_source_media_export": media_export.model_dump(exclude_unset=True)}
+            if media_export
+            else {}
+        ),
     }
     payload["output_sha256"] = sha(json_bytes(payload["file_hashes"]))
     return payload, visual, proposal.model_copy(update={"findings": projected}), files
