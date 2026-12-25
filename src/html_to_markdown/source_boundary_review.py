@@ -554,7 +554,11 @@ def _part_response(
     else:
         _check_input_size(projected, path.parent)
         evidence = _execute_shared_source(
-            body, projected, client, path.parent / "validation-input" / request_hash(body)
+            body,
+            projected,
+            client,
+            path.parent / "validation-input" / request_hash(body),
+            version=projected["metadata"]["source_shared_input"],
         )
     atomic_write(path, json_bytes(evidence.model_dump(mode="json")))
     if evidence.error:
@@ -801,7 +805,9 @@ def _execute_native_source_request(
         parts.append(evidence)
         summaries.append(summary)
     limited = any(
-        part.mode != "legacy" or part.analysis.request != partition_request(body, plan, scope)
+        part.mode != "legacy"
+        or part.analysis.request != partition_request(body, plan, scope)
+        or part.validation.source_boundary is not None
         for part, scope in zip(parts, plan["partitions"], strict=True)
     )
     final_body = (

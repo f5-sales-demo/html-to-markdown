@@ -9,22 +9,26 @@ from pydantic import BaseModel
 from .curation_input_capacity import native_characters
 from .enrichment.contracts import ResponseEvidence
 from .enrichment.gates import parse_response, request_hash
-from .source_text_requests import LIMIT, SHARED_VERSION, project_shared_request
+from .source_text_requests import LIMIT, project_shared_request
 
 
 def project_validation(body: dict[str, Any]) -> dict[str, Any] | None:
-    """Keep ordinary leaves exact; use only the existing complete shared registry."""
+    """Keep bounded leaves exact and try lossless representations for oversized leaves."""
     name = body["text"]["format"]["name"]
     refined_observation = (
         name == "boundaryanalysis"
         and body.get("metadata", {}).get("native_validator_feedback") == "1"
     )
-    if name != "sourcelimitationsvalidation" and not refined_observation:
-        return None
-    shared = project_shared_request(body)
-    if shared is None or native_characters(shared, allow_image_boundaries=True) > LIMIT:
-        return None
-    return shared
+    if name == "sourcelimitationsvalidation" or refined_observation:
+        shared = project_shared_request(body)
+        if shared is not None and native_characters(shared, allow_image_boundaries=True) <= LIMIT:
+            return shared
+    if name in {"boundaryanalysis", "boundaryvalidation", "sourcelimitationsvalidation"}:
+        # The serialized codec shares original text without changing the leaf schema or pixels.
+        from .source_shared_serialized import project  # pylint: disable=import-outside-toplevel
+
+        return project(body)
+    return None
 
 
 def logical_leaf_request(evidence: ResponseEvidence) -> dict[str, Any]:
@@ -36,7 +40,7 @@ def logical_leaf_request(evidence: ResponseEvidence) -> dict[str, Any]:
         return evidence.request
     if set(proof) != {"version", "logical_request", "boundary"}:
         raise ValueError("unsupported native validation leaf proof")
-    if proof["version"] != SHARED_VERSION or proof["boundary"] is not None:
+    if proof["boundary"] is not None:
         raise ValueError("unsupported nested native validation leaf proof")
     logical = proof["logical_request"]
     if not isinstance(logical, dict):
@@ -44,6 +48,7 @@ def logical_leaf_request(evidence: ResponseEvidence) -> dict[str, Any]:
     actual = project_validation(logical)
     if (
         actual is None
+        or proof["version"] != actual["metadata"]["source_shared_input"]
         or actual != evidence.request
         or request_hash(actual) != evidence.request_sha256
     ):
