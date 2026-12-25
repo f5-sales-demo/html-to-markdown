@@ -66,6 +66,7 @@ def review_context_digest() -> str:
                     "source-review-provenance-history.json",
                     "source_boundary_requests.py",
                     "source_boundary_review.py",
+                    "source_boundary_recovery.py",
                     "source_native_nested.py",
                     "source_native_scoped.py",
                     "source_native_phase_manifests.py",
