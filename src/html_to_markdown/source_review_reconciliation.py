@@ -16,6 +16,7 @@ from .errors import TransportFailure
 from .media_observation_jobs import RequestExecutor
 from .source_boundary_review import (
     execute_source_phase,
+    source_logical_request,
 )
 from .source_boundary_review import (
     parse_source_response as parse_response,
@@ -140,6 +141,38 @@ def check_classification(
             )
 
 
+class RetainedFinalRenderingChanged(ValueError):
+    """A valid historical classification is bound to a different rendered candidate."""
+
+
+def _verify_historical_rendering(
+    evidence: ResponseEvidence,
+    context: dict[str, Any],
+    current: dict[str, Any],
+    feedback: list[str],
+    proposal: PrivacyDecision | None,
+) -> bool:
+    """Prove the old decision's exact source and proposal before projecting a successor."""
+    if evidence.prompt_version != VERSION_TWO or proposal is None:
+        return False
+    previous = source_logical_request(evidence)
+    payload = json.loads(previous["input"][0]["content"][0]["text"])
+    candidate = payload["candidate"]
+    if candidate == current:
+        return False
+    original = final_request(
+        context,
+        candidate,
+        previous["input"][0]["content"][1:],
+        feedback,
+        proposal=proposal,
+        version=VERSION_TWO,
+    )
+    decision = parse_response(evidence, FinalClassification, EDITOR_MODEL, original)
+    check_classification(context, candidate, decision)
+    return True
+
+
 def replay_classification(
     saved: dict[str, Any],
     context: dict[str, Any],
@@ -156,7 +189,14 @@ def replay_classification(
         proposal=proposal,
         version=evidence.prompt_version,
     )
-    classification = parse_response(evidence, FinalClassification, EDITOR_MODEL, body)
+    try:
+        classification = parse_response(evidence, FinalClassification, EDITOR_MODEL, body)
+    except ValueError as error:
+        if _verify_historical_rendering(
+            evidence, context, candidate, saved.get("privacy_feedback", []), proposal
+        ):
+            raise RetainedFinalRenderingChanged(str(error)) from error
+        raise
     check_classification(context, candidate, classification)
     return {
         **candidate,
