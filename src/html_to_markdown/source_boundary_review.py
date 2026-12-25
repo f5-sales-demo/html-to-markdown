@@ -122,8 +122,18 @@ def has_retryable_boundary(saved: dict[str, Any]) -> bool:
 
 
 # Each version keeps its sealed logical input; complete replay remains mandatory separately.
-# pylint: disable-next=too-many-return-statements
+# Proof versions have distinct historical request contracts.
+# pylint: disable-next=too-many-return-statements,too-many-branches
 def source_logical_request(evidence: ResponseEvidence) -> dict[str, Any]:
+    if (
+        evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/11"
+    ):
+        from . import source_boundary_recovery  # pylint: disable=import-outside-toplevel
+
+        return source_boundary_recovery.Proof.model_validate(
+            evidence.source_boundary
+        ).logical_request
     if (
         evidence.source_boundary
         and evidence.source_boundary.get("version") == "source-native-boundaries/10"
@@ -313,6 +323,13 @@ def _summary(
 # pylint: disable-next=too-many-branches,too-many-return-statements,too-many-locals
 def validate_boundary_evidence(evidence: ResponseEvidence) -> dict[str, Any]:
     """Reconstruct every leaf request and final actual request; no response is rebound."""
+    if (
+        evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/11"
+    ):
+        from . import source_boundary_recovery  # pylint: disable=import-outside-toplevel
+
+        return source_boundary_recovery.replay(evidence)
     if (
         evidence.source_boundary
         and evidence.source_boundary.get("version") == "source-native-boundaries/10"
@@ -741,6 +758,11 @@ def _execute_native_source_request(
             raise ValueError("preserved complete source boundary request changed")
         if not path.exists():
             atomic_write(path, raw)
+    from . import source_boundary_recovery  # pylint: disable=import-outside-toplevel
+
+    recovery_input = checkpoint / source_boundary_recovery.INPUT
+    if recovery_input.exists() or recovery_input.is_symlink():
+        return source_boundary_recovery.review(body, plan, client, checkpoint)
     from .source_boundary_followup import (  # pylint: disable=import-outside-toplevel
         Part as FollowupPart,
     )
