@@ -16,8 +16,8 @@ from pydantic import Field
 
 from . import source_boundary_review as core
 from .curation import json_bytes
-from .enrichment.contracts import EDITOR_MODEL, ResponseEvidence, StrictModel
-from .enrichment.gates import parse_response, request_hash
+from .enrichment.contracts import ResponseEvidence, StrictModel
+from .enrichment.gates import request_hash
 from .native_validation_capacity import logical_leaf_request, parse_leaf
 from .source_boundary_requests import (
     BoundaryAnalysis,
@@ -380,18 +380,13 @@ def final_body(
 def matching_analysis(
     evidence: ResponseEvidence, body: dict[str, Any], plan: dict[str, Any], part: dict[str, Any]
 ) -> BoundaryAnalysis:
+    logical = logical_leaf_request(evidence)
     for new, legacy in [(False, False), (True, False), (True, True)]:
         expected = analysis_body(body, plan, part, new, legacy=legacy)
-        if (
-            evidence.request == expected
-            and evidence.request_sha256 == request_hash(expected)
-            and evidence.source_boundary is None
-        ):
-            value = BoundaryAnalysis.model_validate(
-                parse_response(evidence, BoundaryAnalysis, EDITOR_MODEL, request_hash(expected))
-            )
+        if logical == expected:
+            value = parse_leaf(evidence, BoundaryAnalysis, expected)
             structural(value, plan, part)
-            return value
+            return BoundaryAnalysis.model_validate(value)
     raise ValueError("original observation request differs from complete v2 input")
 
 
@@ -429,8 +424,9 @@ def review_part(
         observation: ResponseEvidence, value: BoundaryAnalysis
     ) -> tuple[Part, dict[str, Any]]:
         mode: Literal["legacy", "source-limitations"]
-        extended = observation.request != LEGACY_REQUEST(body, plan, part)
-        rechecked = observation.request == analysis_body(body, plan, part, True)
+        logical = logical_leaf_request(observation)
+        extended = logical != LEGACY_REQUEST(body, plan, part)
+        rechecked = logical == analysis_body(body, plan, part, True)
         if value.unresolved or any(x.uncertain for x in value.visuals):
             request = validation_body(body, plan, part, value)
             path = base / ("scope-validation.json" if rechecked else "scoped-validation.json")
@@ -469,7 +465,7 @@ def review_part(
             not (analysis.unresolved or any(x.uncertain for x in analysis.visuals))
             or not scoped_failure
             or client is None
-            or editor.request == analysis_body(body, plan, part, True)
+            or logical_leaf_request(editor) == analysis_body(body, plan, part, True)
         ):
             raise
         # This is one new, independently checked observation, never an edit to
