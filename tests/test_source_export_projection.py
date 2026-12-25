@@ -3,6 +3,7 @@
 import copy
 import json
 from io import BytesIO
+from pathlib import Path
 from urllib.parse import quote
 
 import pytest
@@ -154,7 +155,19 @@ def test_withheld_request_requires_intact_native_prompt_version(bad_footer):
         existing_review_view({"instructions": bad_footer, "input": []}, ("fixture literal",))
 
 
-def media_example():
+MEDIA_ARTICLE = "content/my-f5-com/reviewed-media/index.md"
+
+
+def retained_media_binding():
+    return {
+        "input_kind": "retained_verified_baseline",
+        "baseline_article": MEDIA_ARTICLE,
+        "baseline_receipt_sha256": sha("verified publication"),
+        "baseline_article_sha256": sha("verified article"),
+    }
+
+
+def media_example(*, lower_edge=False):
     stream = BytesIO()
     Image.new("RGB", (240, 80), "gray").save(stream, format="PNG")
     raw = stream.getvalue()
@@ -176,25 +189,46 @@ def media_example():
         "identity": "my-f5-com:reviewed-media",
         "source_html_sha256": sha("frozen capture"),
         "media": [{"sha256": sha(raw)}],
+        "published_path": f"articles/{MEDIA_ARTICLE}",
     }
     values = {keep: "example.com", omit: "synthetic user"}
-    expected, _ = preview_media(
-        raw, change.model_copy(update={"labels": change.labels[:1]}), values
-    )
+    strip = [8, 35, 35, 39]
+    if lower_edge:
+        binding = retained_media_binding()
+        fields = {
+            "added_lower_edge": strip,
+            "retained_baseline": {
+                "receipt_sha256": binding["baseline_receipt_sha256"],
+                "article_sha256": binding["baseline_article_sha256"],
+            },
+        }
+        expected_change = change.model_copy(update={"rectangles": [strip]})
+    else:
+        fields = {
+            "removed_label_indices": [1],
+            "capture_html_sha256": item["source_html_sha256"],
+        }
+        expected_change = change.model_copy(update={"labels": change.labels[:1]})
+    expected, _ = preview_media(raw, expected_change, values)
     policy = {
         MEDIA_POLICY_KEY: {
             item["identity"]: {
-                "capture_html_sha256": item["source_html_sha256"],
                 "source_media_sha256": sha(raw),
                 "input_change_sha256": sha(json_bytes(change.model_dump())),
                 "output_media_sha256": sha(expected),
                 "independent_review_sha256": sha("exact media review receipt"),
-                "removed_label_indices": [1],
+                **fields,
             }
         }
     }
     with Image.open(BytesIO(expected)) as after, Image.open(BytesIO(raw)) as original:
-        assert after.crop((5, 40, 120, 70)).tobytes() == original.crop((5, 40, 120, 70)).tobytes()
+        if lower_edge:
+            assert after.crop((8, 35, 35, 39)).getcolors() == [(108, (255, 255, 255))]
+            unchanged_left = (0, 35, 8, 39)
+            assert after.crop(unchanged_left).tobytes() == original.crop(unchanged_left).tobytes()
+        else:
+            removed_label = (5, 40, 120, 70)
+            assert after.crop(removed_label).tobytes() == original.crop(removed_label).tobytes()
         assert after.crop((5, 5, 120, 35)).tobytes() != original.crop((5, 5, 120, 35)).tobytes()
     return raw, change, item, values, policy, expected
 
@@ -219,22 +253,55 @@ def test_media_export_rejects_changed_exact_inputs(changed):
         rule.project(change)
 
 
+@pytest.mark.parametrize(
+    ("override", "message"),
+    [
+        ({"added_lower_edge": None}, "exactly one edit mode"),
+        ({"removed_label_indices": [1]}, "exactly one edit mode"),
+        ({"added_lower_edge": [0, 35, 35, 39]}, "outside an exact label lower edge"),
+        ({"added_lower_edge": [8, 36, 35, 39]}, "outside an exact label lower edge"),
+        ({"added_lower_edge": [8, 35, 35, 42]}, "overlaps a prior placement"),
+    ],
+)
+def test_media_export_rejects_unbound_edge(override, message):
+    _, change, item, _, policy, _ = media_example(lower_edge=True)
+    policy[MEDIA_POLICY_KEY][item["identity"]].update(override)
+    rule = reviewed_media_export(item, policy, binding=retained_media_binding())
+    assert rule is not None
+    with pytest.raises(ValueError, match=message):
+        rule.project(change)
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["baseline_article", "baseline_receipt_sha256", "baseline_article_sha256", "input_kind"],
+)
+def test_media_export_rejects_wrong_retained_source(field):
+    _, _, item, _, policy, _ = media_example(lower_edge=True)
+    binding = {**retained_media_binding(), field: "different"}
+    with pytest.raises(ValueError, match="reviewed media export source binding changed"):
+        reviewed_media_export(item, policy, binding=binding)
+
+
+@pytest.mark.parametrize("lower_edge", [False, True])
 @pytest.mark.parametrize("changed_output", [False, True])
 def test_source_renderer_checks_projected_media_bytes_without_editing_proposal(
-    tmp_path, monkeypatch, changed_output
+    tmp_path, monkeypatch, changed_output, lower_edge
 ):
-    raw, change, item, values, policy, expected = media_example()
-    article = "content/my-f5-com/reviewed-media/index.md"
+    raw, change, item, values, policy, expected = media_example(lower_edge=lower_edge)
     media_path = "content/my-f5-com/reviewed-media/assets/original.png"
     path = tmp_path / "capture" / media_path
     path.parent.mkdir(parents=True)
     path.write_bytes(raw)
-    item.update(article_path=article, published_path=article)
+    item["article_path"] = item["published_path"] = (
+        f"articles/{MEDIA_ARTICLE}" if lower_edge else MEDIA_ARTICLE
+    )
     item["media"][0].update(
         path=media_path, media_type="image/png", url="https://my.f5.com/original.png"
     )
     context = {
         "identity": item["identity"],
+        "binding": retained_media_binding(),
         "binding_sha256": sha("fixture binding"),
         "metadata": PageMetadata(
             sourceId="my-f5-com",
@@ -281,7 +348,9 @@ def test_source_renderer_checks_projected_media_bytes_without_editing_proposal(
     else:
         candidate, _, _, files = render()
         result = sha(expected)
-        assert files[f"content/my-f5-com/reviewed-media/assets/{result}.png"] == expected
+        assert (
+            files[str(Path(item["published_path"]).parent / "assets" / f"{result}.png")] == expected
+        )
         assert f"assets/{result}.png" in candidate["body"]
         assert (
             candidate["reviewed_source_media_export"] == policy[MEDIA_POLICY_KEY][item["identity"]]

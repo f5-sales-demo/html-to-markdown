@@ -38,22 +38,45 @@ class ExportProjection(StrictModel):
     edits: list[ExportEdit] = Field(min_length=1)
 
 
+class RetainedMediaSource(StrictModel):
+    receipt_sha256: Digest
+    article_sha256: Digest
+
+    def matches(self, item: dict[str, Any], binding: dict[str, Any]) -> bool:
+        article = binding.get("baseline_article")
+        return (
+            binding.get("input_kind") == "retained_verified_baseline"
+            and isinstance(article, str)
+            and item.get("published_path") == f"articles/{article}"
+            and binding.get("baseline_receipt_sha256") == self.receipt_sha256
+            and binding.get("baseline_article_sha256") == self.article_sha256
+        )
+
+
 class MediaLabelExport(StrictModel):
-    capture_html_sha256: Digest
+    capture_html_sha256: Digest | None = None
+    retained_baseline: RetainedMediaSource | None = None
     source_media_sha256: Digest
     input_change_sha256: Digest
     output_media_sha256: Digest
     independent_review_sha256: Digest
-    removed_label_indices: list[Annotated[int, Field(ge=0)]] = Field(min_length=1)
+    removed_label_indices: list[Annotated[int, Field(ge=0)]] = Field(default_factory=list)
+    added_lower_edge: (
+        Annotated[list[Annotated[int, Field(ge=0)]], Field(min_length=4, max_length=4)] | None
+    ) = None
 
     def project(self, change: MediaChange) -> MediaChange:
-        """Remove only pinned synthetic labels from the execution copy."""
+        """Apply one pinned edit to the execution copy of an archived media change."""
         indices = self.removed_label_indices
         if (
             change.source_sha256 != self.source_media_sha256
             or sha(json_bytes(change.model_dump())) != self.input_change_sha256
         ):
             raise ValueError("reviewed media export transformation changed")
+        if bool(indices) == (self.added_lower_edge is not None):
+            raise ValueError("reviewed media export requires exactly one edit mode")
+        if self.added_lower_edge is not None:
+            return self._project_lower_edge(change, self.added_lower_edge)
         if indices != sorted(set(indices)) or indices[-1] >= len(change.labels):
             raise ValueError("reviewed media export label selection is invalid")
         removed = set(indices)
@@ -65,17 +88,46 @@ class MediaLabelExport(StrictModel):
             }
         )
 
+    @staticmethod
+    def _project_lower_edge(change: MediaChange, strip: list[int]) -> MediaChange:
+        left, top, right, bottom = strip
+        labels = [label.rectangle for label in change.labels]
+        if (
+            change.frames
+            or left >= right
+            or top >= bottom
+            or not any(x1 <= left and right <= x2 and top == y2 for x1, _, x2, y2 in labels)
+        ):
+            raise ValueError("reviewed media export strip is outside an exact label lower edge")
+        if any(
+            left < x2 and x1 < right and top < y2 and y1 < bottom
+            for x1, y1, x2, y2 in [*labels, *change.rectangles]
+        ):
+            raise ValueError("reviewed media export strip overlaps a prior placement")
+        return change.model_copy(update={"rectangles": [*change.rectangles, strip]})
 
-def reviewed_media_export(item: dict[str, Any], policy: dict[str, Any]) -> MediaLabelExport | None:
-    """Read a reviewed rule only for its exact frozen capture and single placement."""
+
+def reviewed_media_export(
+    item: dict[str, Any], policy: dict[str, Any], *, binding: dict[str, Any] | None = None
+) -> MediaLabelExport | None:
+    """Read a reviewed rule only for its exact frozen source and single placement."""
     configured = policy.get(MEDIA_POLICY_KEY, {})
     if not isinstance(configured, dict):
         raise ValueError("invalid reviewed media export registry")
     if not configured or item["identity"] not in configured:
         return None
     rule = MediaLabelExport.model_validate(configured[item["identity"]])
-    if item["source_html_sha256"] != rule.capture_html_sha256:
-        raise ValueError("reviewed media export capture changed")
+    if rule.capture_html_sha256 is not None:
+        exact_source = (
+            rule.retained_baseline is None
+            and item.get("source_html_sha256") == rule.capture_html_sha256
+        )
+    else:
+        exact_source = rule.retained_baseline is not None and rule.retained_baseline.matches(
+            item, binding or {}
+        )
+    if not exact_source:
+        raise ValueError("reviewed media export source binding changed")
     if sum(asset["sha256"] == rule.source_media_sha256 for asset in item["media"]) != 1:
         raise ValueError("reviewed media export placement changed")
     return rule
