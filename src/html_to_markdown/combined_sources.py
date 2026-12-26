@@ -92,13 +92,40 @@ def _superseded_baseline(
     return superseded
 
 
-def _retained_baseline(published: dict[str, bytes], superseded: dict[str, Any]) -> dict[str, bytes]:
-    parents = [str(Path(article).parent) + "/" for article in superseded]
+def _retained_baseline(
+    published: dict[str, bytes],
+    superseded: dict[str, Any],
+    *,
+    legacy_subtrees: bool = False,
+) -> dict[str, bytes]:
+    if legacy_subtrees:
+        # Older combined states recorded hashes after replacing whole subtrees.
+        parents = tuple(str(Path(article).parent) + "/" for article in superseded)
+        return {
+            path: data
+            for path, data in published.items()
+            if path.startswith("content/") and not path.startswith(parents)
+        }
+
+    def superseded_asset(path: str) -> bool:
+        directory = Path(path).parent
+        return (
+            directory.name == "assets" and (directory.parent / "index.md").as_posix() in superseded
+        )
+
     return {
         path: data
         for path, data in published.items()
-        if path.startswith("content/") and not any(path.startswith(parent) for parent in parents)
+        if path.startswith("content/") and path not in superseded and not superseded_asset(path)
     }
+
+
+def _remove_article(root: Path, relative: str) -> None:
+    article = root / relative
+    article.unlink(missing_ok=True)
+    assets = article.parent / "assets"
+    if assets.is_dir():
+        shutil.rmtree(assets)
 
 
 # Preserve all stage evidence and checks in one transaction.
@@ -196,7 +223,7 @@ def combine_sources(
                 continue
             if item["disposition"] == "policy_excluded":
                 if relative in choices:
-                    shutil.rmtree(selected / Path(relative).parent)
+                    _remove_article(selected, relative)
                     choices.pop(relative)
                 findings.append(
                     {
@@ -234,8 +261,7 @@ def combine_sources(
                     }
                 )
                 continue
-            if (selected / Path(relative).parent).exists():
-                shutil.rmtree(selected / Path(relative).parent)
+            _remove_article(selected, relative)
             _copy_article(saved, selected, relative)
             choices[relative] = {
                 "kind": "admitted",
@@ -290,6 +316,7 @@ def combine_sources(
             "baseline_tag": json.loads((baseline / "publication.json").read_bytes())["release_tag"],
             "baseline_curated_sha256": corpus_digest(baseline_current),
             "superseded_baseline": superseded,
+            "superseded_baseline_scope": "article",
             "selected_sha256": corpus_digest(selected),
             "curation_policy_sha256": load_curation_policy().sha256,
             "api_policy_sha256": load_content_policy().policy_digest,
@@ -376,9 +403,14 @@ def verify_combined(output: Path) -> dict[str, Any]:
     )
     if "superseded_baseline" in state and superseded != state["superseded_baseline"]:
         raise ValueError("superseded baseline source decisions changed")
+    scope = state.get("superseded_baseline_scope")
+    if "superseded_baseline_scope" in state and scope != "article":
+        raise ValueError("unknown combined baseline supersession scope")
     with tempfile.TemporaryDirectory(prefix="combined-replay-") as directory:
         replay = Path(directory)
-        _write_files(replay, _retained_baseline(published, superseded))
+        _write_files(
+            replay, _retained_baseline(published, superseded, legacy_subtrees=scope is None)
+        )
         migrate_content(replay)
         if (
             corpus_digest(replay) != state["baseline_curated_sha256"]
