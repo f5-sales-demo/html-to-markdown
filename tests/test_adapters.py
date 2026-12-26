@@ -61,6 +61,48 @@ def test_docs_extract_preserves_headings_wrapped_in_publisher_fragment_links() -
     assert rendered.body.count("Examples") == 1
 
 
+def test_docs_extract_preserves_authored_card_prose_without_retaining_controls() -> None:
+    url = "https://docs.cloud.f5.com/docs-v2/multi-cloud-network-connect"
+    page = FetchResult(
+        url=url,
+        final_url=url,
+        status_code=200,
+        html="""<main>
+          <section id="f5-docs-content">
+            <h1>Network Connect</h1>
+            <div class="mdx-custom-component">
+              <button onclick="showPanel()">
+                <div class="MuiCard-root"><div class="MuiCardContent-root">
+                  <h2>Need a Deep Dive?</h2>
+                  <p>Connect with our team to architect the best solution.</p>
+                  <img src="/icon.svg" alt="" aria-hidden="true">
+                  <img src="/diagram.svg" alt="Architecture diagram">
+                </div></div>
+              </button>
+              <button>Return to Top</button>
+              <button><div class="MuiCard-root"><div class="MuiCardContent-root">
+                <h2>Display control</h2>
+              </div></div></button>
+            </div>
+            <button><div class="MuiCard-root"><div class="MuiCardContent-root">
+              <h2>Site chrome</h2><p>Open settings.</p>
+            </div></div></button>
+          </section>
+        </main>""",
+    )
+
+    extracted = DocsCloudAdapter().extract(page)
+    rendered = render_html(extracted.html, url)
+
+    assert "## Need a Deep Dive?" in rendered.body
+    assert "Connect with our team to architect the best solution." in rendered.body
+    assert "<button" not in extracted.html and "onclick" not in extracted.html
+    assert "Return to Top" not in rendered.body
+    assert "Display control" not in rendered.body
+    assert "Site chrome" not in rendered.body
+    assert [asset.alt for asset in rendered.assets] == ["Architecture diagram"]
+
+
 def test_docs_extract_keeps_a_leading_figure_before_literal_code() -> None:
     url = "https://docs.f5.com/docs-v2/example"
     page = FetchResult(
