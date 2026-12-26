@@ -127,6 +127,15 @@ def has_retryable_boundary(saved: dict[str, Any]) -> bool:
 def source_logical_request(evidence: ResponseEvidence) -> dict[str, Any]:
     if (
         evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/12"
+    ):
+        from . import source_native_corroboration  # pylint: disable=import-outside-toplevel
+
+        return source_native_corroboration.Proof.model_validate(
+            evidence.source_boundary
+        ).logical_request
+    if (
+        evidence.source_boundary
         and evidence.source_boundary.get("version") == "source-native-boundaries/11"
     ):
         from . import source_boundary_recovery  # pylint: disable=import-outside-toplevel
@@ -323,6 +332,13 @@ def _summary(
 # pylint: disable-next=too-many-branches,too-many-return-statements,too-many-locals
 def validate_boundary_evidence(evidence: ResponseEvidence) -> dict[str, Any]:
     """Reconstruct every leaf request and final actual request; no response is rebound."""
+    if (
+        evidence.source_boundary
+        and evidence.source_boundary.get("version") == "source-native-boundaries/12"
+    ):
+        from . import source_native_corroboration  # pylint: disable=import-outside-toplevel
+
+        return source_native_corroboration.replay(evidence)
     if (
         evidence.source_boundary
         and evidence.source_boundary.get("version") == "source-native-boundaries/11"
@@ -816,7 +832,9 @@ def _execute_native_source_request(
     _check_input_size(final_body, checkpoint)
     final = ResponseEvidence.model_validate(client.execute(final_body))
     if any(isinstance(part, FollowupPart) for part in parts):
-        followed_proof = FollowupProof(
+        from . import source_native_corroboration  # pylint: disable=import-outside-toplevel
+
+        followed_proof = source_native_corroboration.aggregate(body, plan, parts) or FollowupProof(
             version="source-native-boundaries/4",
             logical_request=body,
             coverage_plan=plan,
