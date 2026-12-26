@@ -145,6 +145,13 @@ def review_followup(
     checkpoint: Path,
     part: previous.Part,
 ) -> tuple[Part, dict[str, Any]]:
+    from . import source_native_corroboration  # pylint: disable=import-outside-toplevel
+
+    corroboration = source_native_corroboration.source_scopes(checkpoint, scope)
+    if corroboration is not None:
+        return source_native_corroboration.review(
+            body, plan, scope, client, checkpoint, part, corroboration
+        )
     directory = checkpoint / "native-validator-feedback-v2" / str(scope["index"])
     if directory.is_symlink() or any(parent.is_symlink() for parent in directory.parents):
         raise ValueError("unsafe source follow-up journal")
