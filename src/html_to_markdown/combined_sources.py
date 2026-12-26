@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from .archived_descendants import stale_archived_descendants
 from .content_policy import load_content_policy, migrate_content, validate_content_policy
 from .curation import canonical, corpus_digest, json_bytes, load_curation_policy
 from .enrichment.analysis import sha
@@ -21,6 +22,9 @@ from .source_inputs import verify_source
 from .state import StateStore
 from .urls import SOURCE_ROOTS
 from .validation import validate_snapshot
+
+ARTICLE_SCOPE = "article"
+ARCHIVE_HOLD_SCOPE = "article-with-archive-holds"
 
 
 def _publication_metadata_digest(policy: MetadataPolicy) -> str:
@@ -128,6 +132,26 @@ def _remove_article(root: Path, relative: str) -> None:
         shutil.rmtree(assets)
 
 
+def _prepare_retained_baseline(
+    output: Path,
+    published: dict[str, bytes],
+    superseded: dict[str, Any],
+    scope: str | None,
+) -> list[str]:
+    retained = _retained_baseline(published, superseded, legacy_subtrees=scope is None)
+    _write_files(output, retained)
+    if scope != ARCHIVE_HOLD_SCOPE or not superseded:
+        return []
+    legacy = _retained_baseline(published, superseded, legacy_subtrees=True)
+    candidates = {name for name in retained.keys() - legacy.keys() if name.endswith("/index.md")}
+    held = stale_archived_descendants(
+        output, candidates, load_curation_policy(), load_content_policy()
+    )
+    for relative in held:
+        _remove_article(output, relative)
+    return held
+
+
 # Preserve all stage evidence and checks in one transaction.
 # pylint: disable-next=too-many-locals,too-many-branches,too-many-statements
 def combine_sources(
@@ -150,9 +174,8 @@ def combine_sources(
     for name in (*RELEASE_ASSET_NAMES, "publication.json"):
         shutil.copy2(baseline / name, root / "baseline" / name)
     baseline_current = root / "baseline-curated"
-    _write_files(
-        baseline_current,
-        _retained_baseline(published, superseded),
+    archived_holds = _prepare_retained_baseline(
+        baseline_current, published, superseded, ARCHIVE_HOLD_SCOPE
     )
     migrate_content(baseline_current)
     validate_content_policy(baseline_current)
@@ -316,7 +339,8 @@ def combine_sources(
             "baseline_tag": json.loads((baseline / "publication.json").read_bytes())["release_tag"],
             "baseline_curated_sha256": corpus_digest(baseline_current),
             "superseded_baseline": superseded,
-            "superseded_baseline_scope": "article",
+            "superseded_baseline_scope": ARCHIVE_HOLD_SCOPE,
+            "archived_descendant_holds": archived_holds,
             "selected_sha256": corpus_digest(selected),
             "curation_policy_sha256": load_curation_policy().sha256,
             "api_policy_sha256": load_content_policy().policy_digest,
@@ -404,13 +428,16 @@ def verify_combined(output: Path) -> dict[str, Any]:
     if "superseded_baseline" in state and superseded != state["superseded_baseline"]:
         raise ValueError("superseded baseline source decisions changed")
     scope = state.get("superseded_baseline_scope")
-    if "superseded_baseline_scope" in state and scope != "article":
+    if "superseded_baseline_scope" in state and scope not in (ARTICLE_SCOPE, ARCHIVE_HOLD_SCOPE):
         raise ValueError("unknown combined baseline supersession scope")
     with tempfile.TemporaryDirectory(prefix="combined-replay-") as directory:
         replay = Path(directory)
-        _write_files(
-            replay, _retained_baseline(published, superseded, legacy_subtrees=scope is None)
-        )
+        held = _prepare_retained_baseline(replay, published, superseded, scope)
+        if scope == ARCHIVE_HOLD_SCOPE:
+            if state.get("archived_descendant_holds") != held:
+                raise ValueError("archived descendant hold decisions changed")
+        elif "archived_descendant_holds" in state:
+            raise ValueError("historical combined scope cannot record archived descendant holds")
         migrate_content(replay)
         if (
             corpus_digest(replay) != state["baseline_curated_sha256"]

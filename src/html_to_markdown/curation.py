@@ -960,6 +960,32 @@ def retirement_preflight(
     return matches, results, excluded
 
 
+_TopicInput = tuple[Path, dict[str, Any], str]
+
+
+def _topic_inputs(
+    output: Path, active: CurationPolicy, api_policy: Any
+) -> tuple[list[_TopicInput], list[_TopicInput], set[Path]]:
+    from .source_relevance_curation import (  # pylint: disable=import-outside-toplevel
+        excluded as source_excluded,
+    )
+
+    originals = []
+    excluded = []
+    api_replayed = set()
+    for path in sorted(output.glob("content/*/**/index.md")):
+        metadata, body = split_document(path.read_text())
+        if source_excluded(active.raw, path, metadata, body):
+            excluded.append((path, metadata, body))
+            continue
+        prior_stage = verify_api(active, path, metadata, body, api_policy)
+        if prior_stage is not None:
+            body = prior_stage[1]
+            api_replayed.add(path)
+        originals.append((path, metadata, body))
+    return originals, excluded, api_replayed
+
+
 # Plan and apply the complete dependency graph as one transaction.
 # pylint: disable-next=too-many-locals,too-many-branches,too-many-statements
 def curate_topics(
@@ -986,20 +1012,8 @@ def curate_topics(
     plans: dict[str, dict[str, Any]] = {}
     retirement_excluded = set(active.vesctl.excluded) if active.vesctl is not None else set()
     excluded = set() if active.appstack is not None else set(active.excluded)
-    originals = [
-        (path, *split_document(path.read_text()))
-        for path in sorted(output.glob("content/*/**/index.md"))
-    ]
-    # pylint: disable-next=import-outside-toplevel
-    from .source_relevance_curation import (
-        excluded as source_excluded,  # pylint: disable=import-outside-toplevel
-    )
-
-    retained_originals = []
-    for path, metadata, body in originals:
-        if not source_excluded(active.raw, path, metadata, body):
-            retained_originals.append((path, metadata, body))
-            continue
+    originals, excluded_sources, api_replayed = _topic_inputs(output, active, api_policy)
+    for path, metadata, body in excluded_sources:
         url = canonical(str(metadata["url"]))
         excluded.add(url)
         plans[str(metadata["url"])] = {
@@ -1025,15 +1039,6 @@ def curate_topics(
                 ],
             },
         }
-    originals = retained_originals
-    # Re-evaluate retirement on the preserved prior stage, then replay API migration.
-
-    api_replayed: set[Path] = set()
-    for index, (path, metadata, body) in enumerate(originals):
-        prior_stage = verify_api(active, path, metadata, body, api_policy)
-        if prior_stage is not None:
-            originals[index] = (path, metadata, prior_stage[1])
-            api_replayed.add(path)
     virtual_media = plan_masks(active.topics, originals)
 
     def inventory(path: Path, body: str) -> list[dict[str, Any]]:
