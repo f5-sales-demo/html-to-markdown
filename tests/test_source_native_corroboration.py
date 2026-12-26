@@ -73,16 +73,32 @@ def stage_scopes(directory, staged):
     path.write_bytes(json_bytes(staged.model_dump(mode="json")))
 
 
-def test_corroboration_replays_exact_complete_source_with_older_siblings(source, tmp_path):
+@pytest.mark.parametrize("guarded", [False, True])
+def test_corroboration_replays_exact_complete_source_with_older_siblings(source, tmp_path, guarded):
     original, plan = source
     for i, scope in enumerate(plan["partitions"]):
         seeded(original, plan, scope, tmp_path, failed=i == 0)
     newer = scopes(original, plan, tmp_path)
+    if guarded:
+        newer = corroboration.GuardedScopes(**newer.model_dump(), enforce_native_identities=True)
     stage_scopes(tmp_path, newer)
     old = {p: p.read_bytes() for p in tmp_path.rglob("*.json")}
     result = core.execute_source_request(original, ProtocolClient(), tmp_path)
     proof = result.source_boundary
-    assert proof["version"] == corroboration.VERSION
+    expected_version = corroboration.BOUNDED_VERSION if guarded else corroboration.VERSION
+    assert proof["version"] == expected_version
+    first = proof["parts"][0]["analysis"]["request"]["text"]["format"]["schema"]
+    field = first["$defs"]["VisualFact"]["properties"]["content_sha256"]
+    if guarded:
+        assert field["enum"] == list(
+            dict.fromkeys(p["content_sha256"] for p in plan["partitions"][0]["positions"])
+        )
+        changed_version = result.model_copy(deep=True)
+        changed_version.source_boundary["version"] = corroboration.VERSION
+        with pytest.raises(ValueError, match="complete source or proof changed"):
+            core.validate_boundary_evidence(changed_version)
+    else:
+        assert "enum" not in field
     assert (
         core.source_logical_request(result) == core.validate_boundary_evidence(result) == original
     )

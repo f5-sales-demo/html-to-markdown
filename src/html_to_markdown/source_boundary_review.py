@@ -125,10 +125,10 @@ def has_retryable_boundary(saved: dict[str, Any]) -> bool:
 # Proof versions have distinct historical request contracts.
 # pylint: disable-next=too-many-return-statements,too-many-branches
 def source_logical_request(evidence: ResponseEvidence) -> dict[str, Any]:
-    if (
-        evidence.source_boundary
-        and evidence.source_boundary.get("version") == "source-native-boundaries/12"
-    ):
+    if evidence.source_boundary and evidence.source_boundary.get("version") in {
+        "source-native-boundaries/12",
+        "source-native-boundaries/13",
+    }:
         from . import source_native_corroboration  # pylint: disable=import-outside-toplevel
 
         return source_native_corroboration.Proof.model_validate(
@@ -332,10 +332,10 @@ def _summary(
 # pylint: disable-next=too-many-branches,too-many-return-statements,too-many-locals
 def validate_boundary_evidence(evidence: ResponseEvidence) -> dict[str, Any]:
     """Reconstruct every leaf request and final actual request; no response is rebound."""
-    if (
-        evidence.source_boundary
-        and evidence.source_boundary.get("version") == "source-native-boundaries/12"
-    ):
+    if evidence.source_boundary and evidence.source_boundary.get("version") in {
+        "source-native-boundaries/12",
+        "source-native-boundaries/13",
+    }:
         from . import source_native_corroboration  # pylint: disable=import-outside-toplevel
 
         return source_native_corroboration.replay(evidence)
