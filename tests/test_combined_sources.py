@@ -46,6 +46,36 @@ def admitted(capture: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     return bundle, sha((bundle / "source-review-receipt.json").read_bytes())
 
 
+def test_parent_supersession_keeps_child_article_and_its_assets(tmp_path: Path) -> None:
+    # pylint: disable=protected-access
+    parent = "content/docs-cloud-f5-com/parent"
+    files = {
+        f"{parent}/index.md": b"parent article",
+        f"{parent}/assets/parent.png": b"parent asset",
+        f"{parent}/child/index.md": b"child article",
+        f"{parent}/child/assets/child.png": b"child asset",
+        "content/docs-cloud-f5-com/other/index.md": b"unrelated article",
+        "manifest.json": b"not a content file",
+    }
+    remaining = {
+        f"{parent}/child/index.md": b"child article",
+        f"{parent}/child/assets/child.png": b"child asset",
+        "content/docs-cloud-f5-com/other/index.md": b"unrelated article",
+    }
+    superseded = {f"{parent}/index.md": {"disposition": "accepted"}}
+    assert combined._retained_baseline(files, superseded) == remaining
+    assert combined._retained_baseline(files, superseded, legacy_subtrees=True) == {
+        "content/docs-cloud-f5-com/other/index.md": b"unrelated article"
+    }
+
+    selected = tmp_path / "selected"
+    combined._write_files(
+        selected, {name: data for name, data in files.items() if name.startswith("content/")}
+    )
+    combined._remove_article(selected, f"{parent}/index.md")
+    assert combined._content_files(selected) == remaining
+
+
 def test_source_admission_is_sealed_and_replayed_before_combining(
     capture: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -58,7 +88,15 @@ def test_source_admission_is_sealed_and_replayed_before_combining(
     assert len(state["documents"]) == 3
     assert state["documents"]["content/docs-cloud-f5-com/a/index.md"]["kind"] == "published"
     assert state["documents"]["content/my-f5-com/K000123456/index.md"]["kind"] == "admitted"
+    assert state["superseded_baseline_scope"] == "article"
     verify_combined(output)
+    marker = output / "refresh-state.json"
+    original_marker = marker.read_bytes()
+    legacy_state = json.loads(original_marker)
+    legacy_state.pop("superseded_baseline_scope")
+    marker.write_bytes(json_bytes(legacy_state))
+    verify_combined(output)
+    marker.write_bytes(original_marker)
     manifest = json.loads((output / "manifest.json").read_bytes())
     assert manifest["schema_version"] == 2
     assert manifest["refresh"]["refreshed_sources"] == ["my-f5-com"]
@@ -70,8 +108,6 @@ def test_source_admission_is_sealed_and_replayed_before_combining(
     assert isinstance(title, str)
     metadata["title"] = title + " tampered"
     article.write_text(serialize_document(PageMetadata.model_validate(metadata), body))
-    marker = output / "refresh-state.json"
-    original_marker = marker.read_bytes()
     altered_state = json.loads(original_marker)
     altered_state["files"][relative] = sha(article.read_bytes())
     marker.write_bytes(json_bytes(altered_state))
