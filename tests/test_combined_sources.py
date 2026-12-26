@@ -1,5 +1,6 @@
 """Admitted sources compose with the newest verified baseline without source loss."""
 
+import copy
 import json
 import shutil
 from pathlib import Path
@@ -7,10 +8,19 @@ from pathlib import Path
 import pytest
 from test_source_refresh import prepare
 from test_source_review_jobs import LocalClient
+from test_vesctl_curation import BASE as DOCS_GUIDE_ROOT
+from test_vesctl_curation import document
 
 from html_to_markdown import combined_sources as combined
+from html_to_markdown.archived_descendants import stale_archived_descendants
 from html_to_markdown.combined_sources import combine_sources, verify_combined
-from html_to_markdown.curation import json_bytes
+from html_to_markdown.content_policy import load_content_policy
+from html_to_markdown.curation import (
+    CurationPolicy,
+    curate_topics,
+    json_bytes,
+    load_curation_policy,
+)
 from html_to_markdown.enrichment.analysis import sha
 from html_to_markdown.enrichment.engine import prepare as prepare_enrichment
 from html_to_markdown.enrichment.engine import replay, verify_enrichment
@@ -76,6 +86,94 @@ def test_parent_supersession_keeps_child_article_and_its_assets(tmp_path: Path) 
     assert combined._content_files(selected) == remaining
 
 
+def test_stale_archives_do_not_extend_absolute_publisher_retirement(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # pylint: disable=protected-access
+    raw = copy.deepcopy(load_curation_policy().raw)
+    topic = next(item for item in raw["topics"] if item["id"] == "vesctl-retired")
+    archived = tmp_path / "published"
+    parent = document(archived, "parent", "# Guide\n\nOriginal parent content.\n")
+    stale = document(archived, "parent/stale", "# Guide\n\nAn older profile.\n")
+    local_stale = document(archived, "parent/local-stale", "# Guide\n\nAn older profile.\n")
+    for name in ("parent/stale", "parent/local-stale"):
+        current = sha(b"# Guide\n\nA newer profile.\n")
+        topic["documents"].append(
+            {
+                "url": DOCS_GUIDE_ROOT + name,
+                "disposition": "keep",
+                "input_sha256": current,
+                "output_sha256": current,
+                "source_sha256": sha(b"exact reviewed source"),
+            }
+        )
+    linked = document(
+        archived, "parent/linked", f"# Guide\n\nSee [profile]({DOCS_GUIDE_ROOT}parent/stale).\n"
+    )
+    good = document(
+        archived, "reader", f"# Guide\n\nSee [publisher guide]({DOCS_GUIDE_ROOT}parent/linked).\n"
+    )
+    original_retired = document(archived, "parent/retired", "# Guide\n\nUse vesctl.\n")
+    blocked = document(
+        archived, "blocked", f"# Guide\n\nSee [required step]({DOCS_GUIDE_ROOT}parent/retired).\n"
+    )
+    local = document(
+        archived, "local-reader", "# Guide\n\nSee [local](../parent/local-stale/index.md).\n"
+    )
+    policy = CurationPolicy(raw, sha(json_bytes(raw)))
+    monkeypatch.setattr(combined, "load_curation_policy", lambda: policy)
+    output = tmp_path / "selected"
+    held = combined._prepare_retained_baseline(
+        output,
+        combined._content_files(archived),
+        {parent.relative_to(archived).as_posix(): {"disposition": "accepted"}},
+        combined.ARCHIVE_HOLD_SCOPE,
+    )
+    assert held == sorted(path.relative_to(archived).as_posix() for path in (stale, linked))
+    assert all(
+        (output / path.relative_to(archived)).is_file() for path in (local_stale, original_retired)
+    )
+    curate_topics(output, policy=policy)
+    assert (output / good.relative_to(archived)).read_bytes() == good.read_bytes()
+    assert not any(
+        (output / path.relative_to(archived)).is_file()
+        for path in (stale, linked, local_stale, local, blocked, original_retired)
+    )
+
+
+def test_archive_with_revoked_media_stays_in_retirement_graph(tmp_path: Path) -> None:
+    raw = copy.deepcopy(load_curation_policy().raw)
+    topics = {item["id"]: item for item in raw["topics"]}
+    current = sha(b"# Guide\n\nA newer profile.\n")
+    source = DOCS_GUIDE_ROOT + "parent/child"
+    topics["vesctl-retired"]["documents"].append(
+        {
+            "url": source,
+            "disposition": "keep",
+            "input_sha256": current,
+            "output_sha256": current,
+            "source_sha256": sha(b"reviewed source"),
+        }
+    )
+    archive = document(tmp_path, "parent/child", "# Guide\n\n![Profile](assets/old.png)\n")
+    asset = archive.parent / "assets" / "old.png"
+    asset.parent.mkdir()
+    asset.write_bytes(b"archived image")
+    topics["legacy-retired"]["media"].append(
+        {"sha256": sha(asset.read_bytes()), "disposition": "remove", "reason": "retired control"}
+    )
+    reader = document(tmp_path, "reader", f"# Guide\n\nSee [profile]({source}).\n")
+    policy = CurationPolicy(raw, sha(json_bytes(raw)))
+    assert (
+        stale_archived_descendants(
+            tmp_path, {archive.relative_to(tmp_path).as_posix()}, policy, load_content_policy()
+        )
+        == []
+    )
+    curate_topics(tmp_path, policy=policy)
+    assert not archive.exists() and not reader.exists()
+
+
 def test_source_admission_is_sealed_and_replayed_before_combining(
     capture: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -88,11 +186,20 @@ def test_source_admission_is_sealed_and_replayed_before_combining(
     assert len(state["documents"]) == 3
     assert state["documents"]["content/docs-cloud-f5-com/a/index.md"]["kind"] == "published"
     assert state["documents"]["content/my-f5-com/K000123456/index.md"]["kind"] == "admitted"
-    assert state["superseded_baseline_scope"] == "article"
+    assert state["superseded_baseline_scope"] == combined.ARCHIVE_HOLD_SCOPE
+    assert state["archived_descendant_holds"] == []
     verify_combined(output)
     marker = output / "refresh-state.json"
     original_marker = marker.read_bytes()
     legacy_state = json.loads(original_marker)
+    legacy_state["archived_descendant_holds"] = ["content/docs-cloud-f5-com/a/index.md"]
+    marker.write_bytes(json_bytes(legacy_state))
+    with pytest.raises(ValueError, match="archived descendant hold decisions changed"):
+        verify_combined(output)
+    legacy_state.pop("archived_descendant_holds")
+    legacy_state["superseded_baseline_scope"] = combined.ARTICLE_SCOPE
+    marker.write_bytes(json_bytes(legacy_state))
+    verify_combined(output)
     legacy_state.pop("superseded_baseline_scope")
     marker.write_bytes(json_bytes(legacy_state))
     verify_combined(output)
