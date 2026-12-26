@@ -55,6 +55,16 @@ def _unwrap_publisher_heading_links(content: BeautifulSoup) -> None:
             anchor.unwrap()
 
 
+def _unwrap_authored_card_buttons(content: BeautifulSoup) -> None:
+    """Preserve authored documentation cards while dropping their UI button controls."""
+    for button in content.select("#f5-docs-content .mdx-custom-component button"):
+        prose = button.select_one(":scope > .MuiCard-root > .MuiCardContent-root")
+        if prose and prose.select_one("h2, h3, h4") and prose.select_one("p"):
+            for icon in prose.select('img[aria-hidden="true"][alt=""]'):
+                icon.decompose()
+            button.replace_with(prose.extract())
+
+
 def _lift_leading_code_figures(content: BeautifulSoup) -> None:
     """Keep a publisher figure before the literal code that follows it."""
     for figure in content.select("details > pre > code > figure:first-child"):
@@ -301,6 +311,7 @@ class DocsCloudAdapter(SourceAdapter):
         if not isinstance(container, Tag):
             raise ValueError("no docs-cloud content container")
         clone = BeautifulSoup(str(container), "html.parser")
+        _unwrap_authored_card_buttons(clone)
         for selector in (
             "nav",
             "header",
