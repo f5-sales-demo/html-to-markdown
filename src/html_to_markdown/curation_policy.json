@@ -14614,7 +14614,8 @@
         "https://www.f5.com/products/distributed-cloud-services",
         "https://www.f5.com/products/distributed-cloud-services/appstack",
         "https://www.f5.com/products/distributed-cloud-services/network-connect",
-        "https://www.f5.com/solutions/edge-distribution"
+        "https://www.f5.com/solutions/edge-distribution",
+        "https://community.f5.com/t/72432"
       ],
       "review_catalog": {
         "path": "appstack_review.json",
