@@ -40,6 +40,9 @@ class AppStackFilter:
         self._remove_blocks = remove_blocks
         self.patterns = [re.compile(p, re.I) for p in topic["retired_patterns"]]
         self.url_prefixes = tuple(url.rstrip("/").casefold() for url in topic["retired_urls"])
+        self.retired_article_urls = frozenset(
+            self.canonical(url) for url in topic.get("retired_article_urls", [])
+        )
         self.decisions = {self.canonical(d["url"]): d for d in topic["documents"]}
         if len(self.decisions) != len(topic["documents"]):
             raise ValueError("duplicate AppStack review URL")
@@ -62,7 +65,8 @@ class AppStackFilter:
     def excludes(self, url: str) -> bool:
         value = self.canonical(url)
         return (
-            self.retired(value)
+            value in self.retired_article_urls
+            or self.retired(value)
             or self.decisions.get(value, {}).get("disposition") in {"remove", "omit"}
             or any(
                 value == prefix or value.startswith(prefix + "/") for prefix in self.url_prefixes

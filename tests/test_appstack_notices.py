@@ -92,6 +92,21 @@ def test_exact_reviewed_notice_keeps_source_bytes_and_version_limit() -> None:
     assert policy.retired(BODY, url=URL + "/other")
 
 
+def test_exact_article_retirement_does_not_retire_descendants() -> None:
+    raw = copy.deepcopy(reviewed_policy().raw)
+    topic = raw["topics"][0]
+    topic["retired_article_urls"] = [URL]
+    policy = CurationPolicy(raw, digest(json_bytes(raw)))
+    assert policy.appstack is not None
+    child = URL + "/independent-guide"
+    assert policy.excludes(URL + "/#procedure")
+    assert policy.appstack.transform(BODY, URL).omit
+    assert not policy.excludes(child)
+    assert not policy.appstack.transform("# Independent guide\n", child).omit
+    assert policy.appstack.excludes(URL + "/retired-site/child")
+    assert policy.appstack.obsolete(f"[Retired article]({URL})", child)
+
+
 def test_application_validation_and_repeat_use_same_notice_guards(tmp_path: Path) -> None:
     path = article(tmp_path)
     policy = reviewed_policy()
