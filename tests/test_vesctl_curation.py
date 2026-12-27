@@ -112,7 +112,8 @@ def test_new_dependency_is_omitted_without_transitive_block_deletion(tmp_path: P
 def test_reviewed_dependency_guards_and_reapplication(tmp_path: Path) -> None:
     raw = copy.deepcopy(load_curation_policy().raw)
     topic = next(t for t in raw["topics"] if t["id"] == "vesctl-retired")
-    target = "https://www.f5.com/products/distributed-cloud-services/distributed-cloud-waf"
+    target = BASE + "retired-review-dependency"
+    topic["retired_urls"].append(target)
     before = f"# Guide\n\nKeep routes. See [product]({target}).\n"
     after = "# Guide\n\nKeep routes.\n"
     topic["documents"].append(

@@ -391,6 +391,9 @@ class CurationPolicy:
                     self.appstack = AppStackFilter(
                         topic, blocks=blocks, digest=digest, remove_blocks=remove_blocks
                     )
+                    self.excluded.update(
+                        canonical(url) for url in topic.get("retired_article_urls", [])
+                    )
                 else:
                     self._load_whole_document_topic(topic)
             self.retired_identities.update(topic["retired_identities"])
@@ -527,20 +530,30 @@ class CurationPolicy:
         return sorted(url for url in found if check(url) or canonical(url) in excluded)
 
 
-_HISTORICAL_POLICY_SHA256 = "858065850536674ffd98ac60d146fee1d6210ec6bd86d5490ff3f05be165cac7"
+_HISTORICAL_POLICIES = {
+    "858065850536674ffd98ac60d146fee1d6210ec6bd86d5490ff3f05be165cac7": (
+        "curation_policy_v1_14_83.json.gz",
+        "b6b6c927fee6e9e75ccde7ec5dd10afac3e1b9953c69e07f9643a18cbd3ef3e8",
+    ),
+    "39eb00dace5a4f440e1c00455f8b09ca4ffa1e3a3cbe67033624a928fd11f490": (
+        "curation_policy_v1_14_116.json.gz",
+        "78d93de541f7680fa6c83758813818d679c46be2085602172e8f2d029ae7592f",
+    ),
+}
 _HISTORICAL_REPLAY_POLICY: ContextVar[CurationPolicy | None] = ContextVar(
     "historical_source_replay_policy", default=None
 )
 
 
-@lru_cache(maxsize=1)
-def _released_83_policy() -> CurationPolicy:
+@lru_cache(maxsize=len(_HISTORICAL_POLICIES))
+def _released_policy(policy_sha256: str) -> CurationPolicy:
     root = Path(__file__).parent
-    data = gzip.decompress((root / "curation_policy_v1_14_83.json.gz").read_bytes())
-    if digest(data) != "b6b6c927fee6e9e75ccde7ec5dd10afac3e1b9953c69e07f9643a18cbd3ef3e8":
+    name, expected_registry = _HISTORICAL_POLICIES[policy_sha256]
+    data = gzip.decompress((root / name).read_bytes())
+    if digest(data) != expected_registry:
         raise ValueError("historical curation registry bytes changed")
     policy = _parse_curation_policy(data, root)
-    if policy.sha256 != _HISTORICAL_POLICY_SHA256:
+    if policy.sha256 != policy_sha256:
         raise ValueError("historical effective curation policy changed")
     return policy
 
@@ -548,7 +561,9 @@ def _released_83_policy() -> CurationPolicy:
 @contextmanager
 def historical_curation_replay(policy_sha256: str | None) -> Iterator[None]:
     """Reconstruct a released policy for a receipt-pinned offline replay."""
-    policy = _released_83_policy() if policy_sha256 == _HISTORICAL_POLICY_SHA256 else None
+    policy = None
+    if policy_sha256 is not None and policy_sha256 in _HISTORICAL_POLICIES:
+        policy = _released_policy(policy_sha256)
     token = _HISTORICAL_REPLAY_POLICY.set(policy)
     try:
         yield

@@ -282,7 +282,8 @@ def test_reviewed_docs_canonical_alias_survives_publication_metadata(
     source = "docs-cloud-f5-com"
     legacy = f"{DOCS_ROOT}/{legacy_slug}"
     canonical = f"https://docs.f5.com/distributed-cloud/{publisher_path}"
-    peer_url = f"{DOCS_ROOT}/platform/overview"
+    peer_slug = "platform/metadata-test-peer"
+    peer_url = f"{DOCS_ROOT}/{peer_slug}"
     original = PageMetadata(
         sourceId=source,
         title="Verified documentation",
@@ -301,9 +302,7 @@ def test_reviewed_docs_canonical_alias_survives_publication_metadata(
     first = write_document(
         output, source, legacy_slug, original, "# Guide\n\nRead the verified procedure.\n"
     )
-    second = write_document(
-        output, source, "platform/overview", peer, "# Overview\n\nSee the guide.\n"
-    )
+    second = write_document(output, source, peer_slug, peer, "# Overview\n\nSee the guide.\n")
     store = StateStore(output / "state.sqlite")
     try:
         add_document(store, legacy, source, first, output)
