@@ -31,7 +31,7 @@ def generate(
         from .generate_v2 import generate_v2  # pylint: disable=import-outside-toplevel
 
         return generate_v2(curated, destination, phase=phase, journal=journal)
-    analysis = analyze(curated)
+    analysis = analyze(curated, address_version=artifact.structural_address_version)
     if (
         artifact.curated_sha256 != corpus_digest(curated)
         or sha(json_bytes(analysis)) != artifact.analysis_sha256

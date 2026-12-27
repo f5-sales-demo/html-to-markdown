@@ -46,6 +46,7 @@ from html_to_markdown.enrichment.gates import (
     request_hash,
     validate_candidate,
 )
+from html_to_markdown.enrichment.generate import generate
 from html_to_markdown.enrichment.graph import graph_fallbacks, validate_aliases
 from html_to_markdown.enrichment.media import image_input
 from html_to_markdown.enrichment.requests import editor_request, validator_request
@@ -202,6 +203,37 @@ def artifact_for(root: Path, *, validated: bool = True) -> Artifact:
             )
         )
     return artifact
+
+
+@pytest.mark.parametrize("version", [1, 2])
+def test_media_generation_uses_prepared_structural_addresses(tmp_path, monkeypatch, version):
+    source = document(tmp_path)
+    artifact = artifact_for(tmp_path)
+    artifact.schema_version = version
+    artifact.structural_address_version = version
+    artifact.prompt_version = f"article-enrichment/{version}"
+    artifact.analysis_sha256 = sha(json_bytes(analyze(tmp_path, address_version=version)))
+    decisions = tmp_path / "decisions.json"
+    decisions.write_bytes(artifact_bytes(artifact))
+    original = decisions.read_bytes()
+
+    class MediaClientReached(Exception):
+        pass
+
+    def stop_before_media_requests(*args, **kwargs):
+        raise MediaClientReached
+
+    monkeypatch.setattr(
+        "html_to_markdown.enrichment.generate.client_for_host", stop_before_media_requests
+    )
+    with pytest.raises(MediaClientReached):
+        generate(tmp_path, decisions, phase="media", journal=tmp_path / "journal")
+    assert decisions.read_bytes() == original
+
+    source.write_text(source.read_text() + "\nThe source changed after preparation.\n")
+    with pytest.raises(ValueError, match="input changed since preparation"):
+        generate(tmp_path, decisions, phase="media", journal=tmp_path / "journal")
+    assert decisions.read_bytes() == original
 
 
 def test_historical_astra_artifact_replays_under_original_model_policy(tmp_path):
