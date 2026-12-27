@@ -979,6 +979,72 @@
       "source_sha256": "c63a2cb2ad93b052d465cb41234fd110df2d96cb0f65062ffc64b3e07651ce2f",
       "title": "Create Advanced HTTP(s) Synthetic Monitor",
       "url": "https://docs.cloud.f5.com/docs-v2/observability/how-tos/synthetic-monitoring/adv-http-syn-mon"
+    },
+    {
+      "accepted_output_sha256": ["b843e2bf3c04c26d2a81145774a204995abd0aaa5d7c34ffc9344172828f4b56"],
+      "block_removals": [
+        {
+          "location": "## Resolution/Answer@1:paragraph:21",
+          "sha256": "d60d4a70f9f4cd6984e7429766fa7e411b98c58301cd9c3a5730077612857d81",
+          "unlink_reference_sha256": ["d6d6cb3e3142467180e4911d69d2460b86b6e4978c8732c41bf036808ae5ea8f"]
+        }
+      ],
+      "disposition": "keep",
+      "input_sha256": "82839903b5de21875bc444dca5b0ec02ce5de94f7ac8c192c1cc5321cb4fa87d",
+      "output_sha256": "b843e2bf3c04c26d2a81145774a204995abd0aaa5d7c34ffc9344172828f4b56",
+      "reason": "independently_validated_current_source",
+      "renewal_binding_sha256": "7a0af9d9bd61f3dd8144d9862c5cb7829441de9e1eae47783d3eb05242e07213",
+      "renewal_validation_sha256": "f953453767279d7657afb8b57c23de9644778bbfdc6e0444452c0626e5a76c34",
+      "review_index": null,
+      "source_sha256": "06827e0c0b38c16976bceb9066f43da7ef44e7692df16445aede30813179e6dd",
+      "url": "https://my.f5.com/manage/s/article/K000147794"
+    },
+    {
+      "accepted_output_sha256": ["ec55d8b666e1f5bd063e4c7514f3193099ae0f2e66b3f5f85ccf9b3de34bf477"],
+      "block_removals": [],
+      "disposition": "keep",
+      "input_sha256": "ec55d8b666e1f5bd063e4c7514f3193099ae0f2e66b3f5f85ccf9b3de34bf477",
+      "output_sha256": "ec55d8b666e1f5bd063e4c7514f3193099ae0f2e66b3f5f85ccf9b3de34bf477",
+      "reason": "independent_curation_validation_required",
+      "review_index": null,
+      "source_sha256": "0e4222965badef1956b11e3dfe045d83ae5cbb5ceaaa3e7fd72cd664014310d0",
+      "url": "https://docs.cloud.f5.com/docs-v2/multi-cloud-network-connect/reference/ce-site-size-ref"
+    },
+    {
+      "accepted_output_sha256": ["fdedb0c9d5c6db525dfa44ff90fa07e6ef4e86b3a3e9fa4a8cdf507dee925782"],
+      "disposition": "keep",
+      "input_sha256": "26ad6268a6d34bc489a854c155590e203303fc6d657bc35175d614a9eebf47e2",
+      "output_sha256": "fdedb0c9d5c6db525dfa44ff90fa07e6ef4e86b3a3e9fa4a8cdf507dee925782",
+      "reason": "Independently verified exact original Site, Virtual Site, Known Label and Known Label Key API references at current publisher equivalents and exact current Virtual Kubernetes API reference",
+      "replacements": [
+        {
+          "count": 1,
+          "destination": "https://docs.f5.com/api/distributed-cloud/known-label-key/",
+          "source": "https://docs.cloud.f5.com/docs-v2/api/known-label-key"
+        },
+        {
+          "count": 1,
+          "destination": "https://docs.f5.com/api/distributed-cloud/virtual-site/",
+          "source": "https://docs.cloud.f5.com/docs-v2/api/virtual-site"
+        },
+        {
+          "count": 1,
+          "destination": "https://docs.f5.com/api/distributed-cloud/known-label/",
+          "source": "https://docs.cloud.f5.com/docs-v2/api/known-label"
+        },
+        {
+          "count": 1,
+          "destination": "https://docs.f5.com/api/distributed-cloud/site/",
+          "source": "https://docs.cloud.f5.com/docs-v2/api/site"
+        },
+        {
+          "count": 1,
+          "destination": "https://docs.f5.com/api/distributed-cloud/virtual-kubernetes/",
+          "source": "https://docs.cloud.f5.com/docs-v2/api/virtual-k8s"
+        }
+      ],
+      "source_sha256": "2f8ef314d708bda57dbda63b2597a175d0a2752f8af911cc6a6dec6dcb0cebc7",
+      "url": "https://docs.cloud.f5.com/docs-v2/distributed-apps/how-to/app-mgnt/container-registry"
     }
   ],
   "fresh_sources": [

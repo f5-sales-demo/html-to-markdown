@@ -11,13 +11,12 @@ removal is guarded by source identity, structural address and exact span digest.
 
 from __future__ import annotations
 
-import gzip
 import hashlib
 import html
 import json
 import re
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -25,6 +24,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urljoin, urlsplit, urlunsplit
+from zipfile import ZipFile
 
 from markdown_it import MarkdownIt
 
@@ -536,10 +536,11 @@ _HISTORICAL_REPLAY_POLICY: ContextVar[CurationPolicy | None] = ContextVar(
 @lru_cache(maxsize=1)
 def _released_83_policy() -> CurationPolicy:
     root = Path(__file__).parent
-    data = gzip.decompress((root / "curation_policy_v1_14_83.json.gz").read_bytes())
-    if digest(data) != "b6b6c927fee6e9e75ccde7ec5dd10afac3e1b9953c69e07f9643a18cbd3ef3e8":
-        raise ValueError("historical curation registry bytes changed")
-    policy = _parse_curation_policy(data, root)
+    with ZipFile(root / "curation_policy_v1_14_83.zip") as archive:
+        data = archive.read("curation_policy.json")
+        if digest(data) != "b6b6c927fee6e9e75ccde7ec5dd10afac3e1b9953c69e07f9643a18cbd3ef3e8":
+            raise ValueError("historical curation registry bytes changed")
+        policy = _parse_curation_policy(data, root, read_catalog=archive.read)
     if policy.sha256 != _HISTORICAL_POLICY_SHA256:
         raise ValueError("historical effective curation policy changed")
     return policy
@@ -571,7 +572,12 @@ def _load_curation_policy(path: Path) -> CurationPolicy:
     return _parse_curation_policy(path.read_bytes(), path.parent)
 
 
-def _parse_curation_policy(data: bytes, directory: Path) -> CurationPolicy:
+def _parse_curation_policy(
+    data: bytes,
+    directory: Path,
+    *,
+    read_catalog: Callable[[str], bytes] | None = None,
+) -> CurationPolicy:
     raw = json.loads(data)
     linked = bytearray(data)
     for topic in raw["topics"]:
@@ -579,7 +585,7 @@ def _parse_curation_policy(data: bytes, directory: Path) -> CurationPolicy:
             target = (directory / catalog["path"]).resolve()
             if directory.resolve() not in target.parents:
                 raise ValueError("curation review catalog escapes policy directory")
-            payload = target.read_bytes()
+            payload = target.read_bytes() if read_catalog is None else read_catalog(catalog["path"])
             if digest(payload) != catalog["sha256"]:
                 raise ValueError("curation review catalog digest mismatch")
             review = json.loads(payload)

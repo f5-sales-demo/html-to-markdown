@@ -1647,6 +1647,36 @@
       "replacements": [],
       "source_sha256": "d66fa7d0e47c35a1449a0e56d1371731230ad7d3697408d6d6d91cba1ccd7c9b",
       "url": "https://community.f5.com/t/76453"
+    },
+    {
+      "accepted_output_sha256": [
+        "82839903b5de21875bc444dca5b0ec02ce5de94f7ac8c192c1cc5321cb4fa87d",
+        "b843e2bf3c04c26d2a81145774a204995abd0aaa5d7c34ffc9344172828f4b56"
+      ],
+      "block_removals": [],
+      "disposition": "keep",
+      "input_sha256": "82839903b5de21875bc444dca5b0ec02ce5de94f7ac8c192c1cc5321cb4fa87d",
+      "output_sha256": "82839903b5de21875bc444dca5b0ec02ce5de94f7ac8c192c1cc5321cb4fa87d",
+      "reason": "independently_validated_current_source",
+      "renewal_binding_sha256": "7a0af9d9bd61f3dd8144d9862c5cb7829441de9e1eae47783d3eb05242e07213",
+      "renewal_validation_sha256": "f953453767279d7657afb8b57c23de9644778bbfdc6e0444452c0626e5a76c34",
+      "review_index": null,
+      "source_sha256": "ee056e19f5cfafb8b978aa5eb995df4336faf633684e3a37d53f313b17fda0e4",
+      "url": "https://my.f5.com/manage/s/article/K000147794"
+    },
+    {
+      "accepted_output_sha256": [
+        "7cd4ba6037c31ced427ea5252cea43a00dac42b6556d8706bcea81a3b3816298",
+        "ec55d8b666e1f5bd063e4c7514f3193099ae0f2e66b3f5f85ccf9b3de34bf477"
+      ],
+      "block_removals": [],
+      "disposition": "keep",
+      "input_sha256": "7cd4ba6037c31ced427ea5252cea43a00dac42b6556d8706bcea81a3b3816298",
+      "output_sha256": "7cd4ba6037c31ced427ea5252cea43a00dac42b6556d8706bcea81a3b3816298",
+      "reason": "independent_curation_validation_required",
+      "review_index": null,
+      "source_sha256": "9e9aedcdaf1ac1ea4f9c9f45f7265401f04d355c093ae4056560da9bbb3d4e32",
+      "url": "https://docs.cloud.f5.com/docs-v2/multi-cloud-network-connect/reference/ce-site-size-ref"
     }
   ],
   "media": [
