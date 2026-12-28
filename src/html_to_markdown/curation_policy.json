@@ -80,7 +80,7 @@
       ],
       "review_catalog": {
         "path": "legacy_review.json",
-        "sha256": "0160b8c6c9c93cf987e1657210ef9d6d6af17fc975f8e7825750f9f4635d692f"
+        "sha256": "2e3efb84b3a7ab2d905d3d66e6ad9386204f1439d7a1391fd8941758f970eb8a"
       },
       "scope_patterns": [
         "(?:this|the) (?:is (?:a|the) |guide.*?is |workflow.*?is )legacy (?:workflow|deployment|guide)",
@@ -22865,7 +22865,7 @@
       ],
       "review_catalog": {
         "path": "vesctl_review.json",
-        "sha256": "2601cc93c9adec8c3f7a43133a44665d4b6e9d50563ab11d4345816803cb70af"
+        "sha256": "523f9e568fdd3f8b1b9a4a4cce22a682b6529dae09da568c450a956067aef3b2"
       },
       "version": "1.1.9"
     },

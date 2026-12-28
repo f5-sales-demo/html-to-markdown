@@ -4991,13 +4991,13 @@
       "accepted_output_sha256": ["473caea1ea66401226bb37a4e02fd1f7e8ae1831feb492a845ce8fd164058054"],
       "block_removals": [],
       "disposition": "keep",
-      "input_sha256": "473caea1ea66401226bb37a4e02fd1f7e8ae1831feb492a845ce8fd164058054",
-      "output_sha256": "473caea1ea66401226bb37a4e02fd1f7e8ae1831feb492a845ce8fd164058054",
+      "input_sha256": "45d3aff670d175bbd020432e1bf287a2b6e6f90593eb7baebd6fa6afb110e986",
+      "output_sha256": "45d3aff670d175bbd020432e1bf287a2b6e6f90593eb7baebd6fa6afb110e986",
       "reason": "independently_validated_current_source",
-      "renewal_binding_sha256": "0b174860026579d3466e4a66c55bd8671868a31d9900dab51b8b3256aceba13d",
-      "renewal_validation_sha256": "4cfe073e24f0766ff14809cd8bac5e9a97985489e706e3364cde3824b9c41aea",
+      "renewal_binding_sha256": "399e731a6f15cb355c615805bcb66aab66394e939d1481ccdf1e49042f040ba8",
+      "renewal_validation_sha256": "f8009b89b5934687e6023d8549b91184e46d2e36a126dc53fbd863056937f3b7",
       "review_index": null,
-      "source_sha256": "5ba695ea3f8f75957f17a209244ef189a84930c8fe8d799c5ba8e774d7a8dd76",
+      "source_sha256": "6d3901197090725dc7105249b1548951511886f4afcb241f99c970b51f23d0e5",
       "url": "https://www.f5.com/products/distributed-cloud-services/api-security"
     },
     {
