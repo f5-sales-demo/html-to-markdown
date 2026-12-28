@@ -172,7 +172,15 @@ def test_wrong_document_or_unapproved_mask_never_mutates_assets(tmp_path, mask_t
     context, proposal, raw, digest = prepared(mask_topic)
     candidate = compile_proposal(context, proposal, {digest: raw})
     policy = policy_for(context, candidate)
-    entry = next(m for t in policy.topics for m in t["media"] if "transformation" in m)
+    (entry,) = (
+        row
+        for topic in policy.topics
+        if topic["id"] == mask_topic
+        for row in topic["media"]
+        if row["sha256"] == digest
+        and context["identity"] in row.get("documents", [])
+        and "transformation" in row
+    )
     if fault == "approval":
         entry.pop("renewal_validation_sha256")
     elif fault == "output":
