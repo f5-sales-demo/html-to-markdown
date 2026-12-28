@@ -184,6 +184,7 @@ def test_shared_renderer_preserves_originals_and_records_exact_inline_provenance
         findings=[],
     )
     item = {
+        "identity": proposal.identity,
         "article_path": article,
         "published_path": article,
         "media": [
