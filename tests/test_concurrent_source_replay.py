@@ -167,6 +167,23 @@ def test_sealed_replay_uses_only_the_exact_receipt_bound_historical_policy(tmp_p
     assert "0" not in observed
 
 
+def test_historical_v117_replay_restores_its_original_linked_catalogs():
+    active = load_curation_policy()
+    historical = "1cd767cdd822846761d988c9b48472731af75b4de87977c49e1e6be62dbae6eb"
+    assert active.sha256 != historical
+    with historical_curation_replay(historical):
+        prior = load_curation_policy()
+        assert prior.sha256 == historical
+        assert len(active.excluded - prior.excluded) == 5
+        assert prior.excluded <= active.excluded
+        for topic in ("legacy-retired", "appstack-retired", "vesctl-retired"):
+            old = next(entry for entry in prior.topics if entry["id"] == topic)
+            current = next(entry for entry in active.topics if entry["id"] == topic)
+            assert old["review_catalog"]["sha256"] != current["review_catalog"]["sha256"]
+            assert old["documents"] != current["documents"]
+    assert load_curation_policy() is active
+
+
 def test_historical_api_policy_cache_does_not_cross_replay_scope(tmp_path):
     historical = "858065850536674ffd98ac60d146fee1d6210ec6bd86d5490ff3f05be165cac7"
     current = load_curation_policy().sha256

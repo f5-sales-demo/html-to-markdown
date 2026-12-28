@@ -148,6 +148,29 @@ def test_next_steps_keeps_substantive_demo_and_resource_links():
     assert result.candidate_links == ["/resources/demos"]
 
 
+def test_preserves_described_conversion_cards_but_removes_standalone_controls():
+    html = """<main><h1>Complete source</h1>
+    <p>Preserve the complete guidance and its original purchase-option relationships.
+    Technical prerequisites and their original details remain in the article body.</p>
+    <section><h2>Next steps</h2>
+      <a href="/marketplace"><div><div>Try it now</div>
+        <div>Use the pay-as-you-go plan without an upfront commitment.</div>
+        <div><span>Try it now</span></div></div></a>
+      <a href="/trial"><div><span>Request a trial</span></div></a>
+    </section></main>"""
+    url = "https://www.f5.com/products/distributed-cloud-services/api-security"
+    result = WwwF5Adapter().extract(FetchResult(url=url, final_url=url, html=html, status_code=200))
+    assert "Next steps" in result.html
+    assert "pay-as-you-go plan without an upfront commitment" in result.html
+    assert result.candidate_links == ["/marketplace"]
+    other_url = url.replace("api-security", "web-app-firewall")
+    other = WwwF5Adapter().extract(
+        FetchResult(url=other_url, final_url=other_url, html=html, status_code=200)
+    )
+    assert "pay-as-you-go" not in other.html
+    assert other.candidate_links == []
+
+
 def test_nested_tablist_relocates_labels_into_their_own_panels():
     html = responsive().replace('<div role="tablist">', '<div><div role="tablist">')
     html = html.replace("</button></div>", "</button></div></div>")

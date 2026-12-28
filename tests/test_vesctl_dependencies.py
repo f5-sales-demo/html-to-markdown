@@ -13,6 +13,7 @@ from html_to_markdown.curation import (
     CurationPolicy,
     curate_topics,
     digest,
+    historical_curation_replay,
     json_bytes,
     load_curation_policy,
 )
@@ -167,7 +168,11 @@ def test_authored_incoming_fixtures(tmp_path: Path, changed: str) -> None:
         path.parent.mkdir(parents=True)
         path.write_text(serialize_document(PageMetadata.model_validate(metadata), body))
         paths[fixture["name"]] = path
-    audit = curate_topics(tmp_path)
+    # The fixture uses the original reviewed Wingman input and catalog.
+    historical = "1cd767cdd822846761d988c9b48472731af75b4de87977c49e1e6be62dbae6eb"
+    with historical_curation_replay(historical):
+        policy = load_curation_policy()
+    audit = curate_topics(tmp_path, policy=policy)
     for name in ("alerts-slack", "alerts-pagerduty", "alerts-opsgenie"):
         assert not paths[name].exists()
     wingman = paths["wingman-api-reference"]
@@ -179,7 +184,7 @@ def test_authored_incoming_fixtures(tmp_path: Path, changed: str) -> None:
         assert "pp-secrets-using-wingman" not in body
         assert "GET /status" in body and "POST /secret/unseal" in body
         assert "Base64-encoded" in body
-        assert curate_topics(tmp_path)["counts"]["keep"] == 1
+        assert curate_topics(tmp_path, policy=policy)["counts"]["keep"] == 1
     assert audit["counts"]["keep"] == int(changed == "none")
 
 
@@ -188,7 +193,10 @@ def test_observability_procedures_survive_reviewed_optional_alert_removal(tmp_pa
     fixtures = json.loads(
         (Path(__file__).parent / "fixtures/observability-dependencies.json").read_text()
     )
-    raw = copy.deepcopy(load_curation_policy().raw)
+    # This fixture contains the original optional-alert instruction from the released policy.
+    historical = "1cd767cdd822846761d988c9b48472731af75b4de87977c49e1e6be62dbae6eb"
+    with historical_curation_replay(historical):
+        raw = copy.deepcopy(load_curation_policy().raw)
     topic = next(t for t in raw["topics"] if t["id"] == "vesctl-retired")
     decision = next(d for d in topic["documents"] if d["url"].endswith("/adv-http-syn-mon"))
     # Synthetic image bytes exercise pixel guards without redistributing upstream screenshots.

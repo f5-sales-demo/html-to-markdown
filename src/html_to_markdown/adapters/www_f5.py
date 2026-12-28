@@ -26,6 +26,25 @@ from html_to_markdown.urls import validate_source_url
 from .base import SourceAdapter
 from .www_components import preserve_components
 
+_API_SECURITY_PATH = "/products/distributed-cloud-services/api-security"
+_CONVERSION_LABELS = ("request a trial", "contact us", "try it now", "start trial")
+_CARD_TEXT_BLOCKS = ("div", "p", "li", "h2", "h3", "h4", "h5", "h6")
+
+
+def _standalone_conversion_link(anchor: Tag, *, preserve_card_copy: bool) -> bool:
+    """Remove standalone controls while preserving article card copy and its destination."""
+    if not anchor.get_text(" ", strip=True).casefold().startswith(_CONVERSION_LABELS):
+        return False
+    if not preserve_card_copy:
+        return True
+    for node in anchor.find_all(_CARD_TEXT_BLOCKS):
+        if node.find(_CARD_TEXT_BLOCKS) is not None:
+            continue
+        text = node.get_text(" ", strip=True).casefold()
+        if text and not text.startswith(_CONVERSION_LABELS):
+            return False
+    return True
+
 
 class WwwF5Adapter(SourceAdapter):
     source_id = "www-f5-com"
@@ -195,15 +214,14 @@ class WwwF5Adapter(SourceAdapter):
         ):
             for element in clone.select(selector):
                 element.decompose()
+        preserve_card_copy = urlsplit(page.final_url).path.rstrip("/") == _API_SECURITY_PATH
         for section in clone.select("section"):
             heading = section.find(["h2", "h3"])
             if (
                 heading
                 and heading.get_text(" ", strip=True).casefold() == "next steps"
                 and not any(
-                    not anchor.get_text(" ", strip=True)
-                    .casefold()
-                    .startswith(("request a trial", "contact us", "try it now", "start trial"))
+                    not _standalone_conversion_link(anchor, preserve_card_copy=preserve_card_copy)
                     for anchor in section.select("a[href]")
                 )
             ):
@@ -211,8 +229,7 @@ class WwwF5Adapter(SourceAdapter):
         for anchor in clone.select("a"):
             if anchor.attrs is None:
                 continue
-            label = anchor.get_text(" ", strip=True).casefold()
-            if label.startswith(("request a trial", "contact us", "try it now", "start trial")):
+            if _standalone_conversion_link(anchor, preserve_card_copy=preserve_card_copy):
                 anchor.decompose()
         for heading in clone.select("h1, h2, h3, h4, h5, h6"):
             if not heading.get_text(" ", strip=True) and not heading.find("img"):
