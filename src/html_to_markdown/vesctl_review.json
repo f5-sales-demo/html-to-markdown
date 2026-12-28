@@ -3446,7 +3446,7 @@
       "url": "https://docs.cloud.f5.com/docs-v2/platform/reference/vk8s-api-compatibility"
     },
     {
-      "accepted_output_sha256": ["98c48dbe4e9336c3059073aa714ebc3cbaaaaf1d595299a1af86f556ba8197fc"],
+      "accepted_output_sha256": ["7749d79c92db755496736607f32544b433604de4dabe6492e80ce29a9c8bcad5"],
       "aliases": ["https://docs.cloud.f5.com/docs-v2/docs/reference/wingman-api-ref"],
       "disposition": "keep",
       "fresh_source": {
@@ -3457,9 +3457,11 @@
         "title": "Wingman API Reference",
         "url": "https://docs.cloud.f5.com/docs-v2/platform/reference/wingman-api-reference"
       },
-      "input_sha256": "9341b2d55b959e0345888ea15bdae716f610162f25bc851be34eba86bc3ead79",
-      "output_sha256": "98c48dbe4e9336c3059073aa714ebc3cbaaaaf1d595299a1af86f556ba8197fc",
-      "reason": "independent_status_identity_unseal_api_reference",
+      "input_sha256": "32ed5f0c75a2d2073c9c160e500db8b4d2b4f85d8d05e4e7b68d5b226121ecd8",
+      "output_sha256": "7749d79c92db755496736607f32544b433604de4dabe6492e80ce29a9c8bcad5",
+      "reason": "Retain the independently reviewed Enable Wingman anchor and API facts",
+      "renewal_binding_sha256": "c7f6f4737cd9762e42fbe5f05eafdbed63fac916ecd44b412f1c7252f1b0f4c8",
+      "renewal_validation_sha256": "a0767dabf6436971be1909b18e751973ef3448aab66748077bcbd9bb2dcded4f",
       "replacements": [
         {
           "count": 1,
@@ -3467,7 +3469,7 @@
           "source": "https://docs.cloud.f5.com/docs-v2/multi-cloud-network-connect/how-tos/secret-mgmt/pp-secrets-using-wingman#enable-wingman"
         }
       ],
-      "source_sha256": "1e0096b6e619f68caea927de1b9652b388abd23d98d3b632fd32a978dba847eb",
+      "source_sha256": "efeb29b9826b58b230bc235f288aef1142370e3a8a43ca1a48a17b79ffd70585",
       "title": "Wingman API Reference",
       "url": "https://docs.cloud.f5.com/docs-v2/platform/reference/wingman-api-reference"
     },

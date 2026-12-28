@@ -3175,16 +3175,23 @@
     },
     {
       "accepted_output_sha256": [
-        "1e932251a33176120c5cd1bc1e9a1520f32ca86e2c77da5d3841f19ed443edab",
-        "31ecf437af11296e6e5ac7a26849d9344005a65b0bd26746278123eebd5c3dd9"
+        "32ed5f0c75a2d2073c9c160e500db8b4d2b4f85d8d05e4e7b68d5b226121ecd8",
+        "7749d79c92db755496736607f32544b433604de4dabe6492e80ce29a9c8bcad5"
       ],
       "block_removals": [],
       "disposition": "keep",
-      "input_sha256": "31ecf437af11296e6e5ac7a26849d9344005a65b0bd26746278123eebd5c3dd9",
-      "output_sha256": "31ecf437af11296e6e5ac7a26849d9344005a65b0bd26746278123eebd5c3dd9",
-      "reason": "independently_validated_current_source",
-      "renewal_binding_sha256": "f8a8243457736cec0295601112ba1ccb5180640f0801ffaace25dcf5f2cb41e2",
-      "renewal_validation_sha256": "3fcdb69fe2fe21668b79aa5896753fda59754d478fd184d8b6cc3bec6524fc2b",
+      "input_sha256": "9341b2d55b959e0345888ea15bdae716f610162f25bc851be34eba86bc3ead79",
+      "output_sha256": "32ed5f0c75a2d2073c9c160e500db8b4d2b4f85d8d05e4e7b68d5b226121ecd8",
+      "reason": "Retain the authored Wingman facts while removing the link to the excluded article",
+      "renewal_binding_sha256": "c7f6f4737cd9762e42fbe5f05eafdbed63fac916ecd44b412f1c7252f1b0f4c8",
+      "renewal_validation_sha256": "a0767dabf6436971be1909b18e751973ef3448aab66748077bcbd9bb2dcded4f",
+      "replacements": [
+        {
+          "count": 1,
+          "destination": "Wingman",
+          "source": "[Wingman](https://docs.cloud.f5.com/docs-v2/platform/concepts/security#security-sidecar---wingman)"
+        }
+      ],
       "review_index": null,
       "url": "https://docs.cloud.f5.com/docs-v2/platform/reference/wingman-api-reference"
     },

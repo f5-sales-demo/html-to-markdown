@@ -80,7 +80,7 @@
       ],
       "review_catalog": {
         "path": "legacy_review.json",
-        "sha256": "cdd76d5e911a1a2f48d18163fcce14d920be1a3cccb16964dc2243c2920a24f3"
+        "sha256": "0160b8c6c9c93cf987e1657210ef9d6d6af17fc975f8e7825750f9f4635d692f"
       },
       "scope_patterns": [
         "(?:this|the) (?:is (?:a|the) |guide.*?is |workflow.*?is )legacy (?:workflow|deployment|guide)",
@@ -6529,7 +6529,9 @@
         {
           "accepted_output_sha256": [
             "1e932251a33176120c5cd1bc1e9a1520f32ca86e2c77da5d3841f19ed443edab",
-            "31ecf437af11296e6e5ac7a26849d9344005a65b0bd26746278123eebd5c3dd9"
+            "31ecf437af11296e6e5ac7a26849d9344005a65b0bd26746278123eebd5c3dd9",
+            "9341b2d55b959e0345888ea15bdae716f610162f25bc851be34eba86bc3ead79",
+            "7749d79c92db755496736607f32544b433604de4dabe6492e80ce29a9c8bcad5"
           ],
           "block_removals": [],
           "disposition": "keep",
@@ -22826,7 +22828,7 @@
       ],
       "review_catalog": {
         "path": "appstack_review.json",
-        "sha256": "740e2058f3cf539d300fdd6ab46296b4aca17e717fc1825b3d96afaf9fd03e32"
+        "sha256": "9b0ef2d0f9bd1ab3b805129402caa3aae9fb29abdce74578f4d981172b22f918"
       },
       "version": "1.0.7"
     },
@@ -22863,7 +22865,7 @@
       ],
       "review_catalog": {
         "path": "vesctl_review.json",
-        "sha256": "002f9109c3707705f943fdc49497089c0002d0dabdd733b040d225c1476e5aa6"
+        "sha256": "2601cc93c9adec8c3f7a43133a44665d4b6e9d50563ab11d4345816803cb70af"
       },
       "version": "1.1.9"
     },

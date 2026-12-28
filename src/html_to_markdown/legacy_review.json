@@ -3896,7 +3896,8 @@
     {
       "accepted_output_sha256": [
         "9341b2d55b959e0345888ea15bdae716f610162f25bc851be34eba86bc3ead79",
-        "98c48dbe4e9336c3059073aa714ebc3cbaaaaf1d595299a1af86f556ba8197fc"
+        "98c48dbe4e9336c3059073aa714ebc3cbaaaaf1d595299a1af86f556ba8197fc",
+        "7749d79c92db755496736607f32544b433604de4dabe6492e80ce29a9c8bcad5"
       ],
       "block_removals": [],
       "disposition": "keep",
