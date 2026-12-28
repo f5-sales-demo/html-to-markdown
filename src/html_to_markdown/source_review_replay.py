@@ -15,6 +15,7 @@ from .content_policy import historical_api_replay
 from .curation import historical_curation_replay
 from .enrichment.analysis import sha
 from .review_controller_compatibility import replay_provenance
+from .sealed_source_replay import replay_sealed_history
 from .source_relevance_route import copy_relevance_history
 
 Replay = Callable[[Path, Path, Path, str, Any], dict[str, Any]]
@@ -54,8 +55,17 @@ def _verify_review_record(
         copy_relevance_history(output, scratch, saved)
         copy = scratch / "document.json"
         atomic_private(copy, data)
-        with historical_curation_replay(historical_policy), historical_api_replay(historical_api):
-            actual = replay(capture, scratch, copy, "replay", None)
+        actual = (
+            replay_sealed_history(capture, scratch, copy, saved, sha(data))
+            if sealed_records is not None
+            else None
+        )
+        if actual is None:
+            with (
+                historical_curation_replay(historical_policy),
+                historical_api_replay(historical_api),
+            ):
+                actual = replay(capture, scratch, copy, "replay", None)
         if actual != saved:
             raise ValueError("source admission replay differs from receipt")
     expected = {}

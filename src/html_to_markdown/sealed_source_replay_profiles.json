@@ -1,0 +1,281 @@
+{
+  "profiles": {
+    "072453f0bb0b8845f4ad802df408b863fb0e1a5161879e1c5db20147eca0e74a": {
+      "install_receipt_sha256": "6f1dea1e5140ae3751910d7a0021302fd43950760961b6c37ef18d4edb175d29",
+      "installed_package_sha256": "f76eb46d403bf9d32b1605313d5ac7657c2fc86310fa0ec338ea8a7f5be994fb",
+      "policy_files": {
+        "appstack_review.json": "697d5b28d6a012354d57e49da93b54d4e1ae80b4a88801fc369d327c9b17d584",
+        "curation_policy.json": "231673e3c4bade572e3641a70f5a48523e3f6afff40ede0dec69d3dfde9357c8",
+        "legacy_review.json": "25207fc48847a4d3fce3b856f8871eab1e82b4e9ee1c1e99b20e3749ffa1de3a",
+        "vesctl_review.json": "6d98e55850dbe34cb72c1e9a161d580261296aead589afe3fbeda991e2d400a0"
+      },
+      "python_sha256": "5ebcd7993f0e40cb4b16e15d2c4c3c343ecad419966299b8e8f6f9e6a36bf779",
+      "version": "1.14.104"
+    },
+    "0f0959a17ffd6b09d4ecc25a9553070bad7772837a3fe20ad1027c13483f2008": {
+      "install_receipt_sha256": "6cc1507e3a05943834c9443db55fba235860fd0c4b8abe375a700839d35ac8c2",
+      "installed_package_sha256": "cdd8b8b4e1f3e8fc22f7b415763035acca0b21305804b09ce22b18cf0106ee0c",
+      "policy_files": {
+        "appstack_review.json": "3eecaef84ab92fb265e37b965c8140b65d7106ab08fa0c366e84c4ef41fa629b",
+        "curation_policy.json": "90916674baf71a9f3de4151b8770d6184cd52dd26340394fb6443aa18695391a",
+        "legacy_review.json": "067d25501a162cffe6158cd30cb30ff26b2c0bd2f148120a7869f46d8b7a129a",
+        "preflight.private.json": "990c6e661718a37dde603bfcf83c2c3a1a0fc41f2c10bfa24358369f6ceaa032",
+        "vesctl_review.json": "7b83cdaa97bfb11cc6fb1895368a8c69eef8b49c010f15829b2583fbe5e24fbb"
+      },
+      "python_sha256": "5ebcd7993f0e40cb4b16e15d2c4c3c343ecad419966299b8e8f6f9e6a36bf779",
+      "version": "1.14.98"
+    },
+    "14cf84d8133ac7a602ff7d62149e43450410369a76ba104796f04cbfaf654458": {
+      "install_receipt_sha256": "65cea63bf09299c5b799cbddc8c7f417d8857bc9357f1d7581395593fab60791",
+      "installed_package_sha256": "4dd8fca3df133f481e7457acdb4aba5c5419218094a6f6fd8b17c8681f2bfe23",
+      "policy_files": {
+        "appstack_review.json": "697d5b28d6a012354d57e49da93b54d4e1ae80b4a88801fc369d327c9b17d584",
+        "curation_policy.json": "e31bc98cb386f038646e4273ff390eaf23c15d66fa7c1b666182b844949cd3e0",
+        "legacy_review.json": "51dacadd33cb679914a07aa73d513a6845c89845c2e30e28423282863ef0ebc0",
+        "vesctl_review.json": "03517a54632c56446d91e9d12fbc2847360164dd523c6f7873eddea16cd277cf"
+      },
+      "python_sha256": "5ebcd7993f0e40cb4b16e15d2c4c3c343ecad419966299b8e8f6f9e6a36bf779",
+      "version": "1.14.115"
+    },
+    "2aaca4faf2036a2be8e6e59cad6fbebd3529966deec0e11002ea7489dd57c9af": {
+      "install_receipt_sha256": "a2b9dda370ffcbc046a8e95891400855251e79e9d67824ae5c78fe8f2ba9a687",
+      "installed_package_sha256": "6578d6ee9b641e54e9dc1a9bd926f7c965c4daac77b420116be8af1333bb038a",
+      "policy_files": {
+        "api_destination_catalog.json.gz": "fde4c6324d4b7fe2d22204cc12771a969a1679e2f4a0fa766eb33d27db54de03",
+        "appstack_review.json": "118a3637a83b9144b535f00906b54d7cb0cc569f7bc4fd44ed7f8fa0c78189f3",
+        "content_policy.json": "128d9dee8c254c80f1daf79019678cff78cfbe38136b2b573a218f7718dce6b3",
+        "curation_policy.json": "fe90b571f8fefe5921bf0d2cfb6de1d3091ad57244b554a856e83dffc7d571e9",
+        "legacy_review.json": "05d687608d3f3aad7cb413a281b56f3cd43d743260424f2338a1b3edec5583bc",
+        "vesctl_review.json": "fe1ef6c33b0df14a21bebcede031ee69f66b7b1af97e30f09994eb269a8a6477"
+      },
+      "python_sha256": "5ebcd7993f0e40cb4b16e15d2c4c3c343ecad419966299b8e8f6f9e6a36bf779",
+      "version": "1.14.92"
+    },
+    "3fac381828b3407435672e042a56c2f4baf35e63d08bd3a500d9e8cf6d8fae83": {
+      "install_receipt_sha256": "08d042ad73abe597ab96dcb8e1c071961124f58037f8427a0d549fcf1bbec013",
+      "installed_package_sha256": "eda4e33653156978a87429530c10332c07fff465546f8536fd7ac3213c7635f0",
+      "policy_files": {
+        "curation_policy.json": "dec214c2105a4e3693ff795e5ec668471d4100216001cbb0f5c07618217a314e"
+      },
+      "python_sha256": "5ebcd7993f0e40cb4b16e15d2c4c3c343ecad419966299b8e8f6f9e6a36bf779",
+      "version": "1.14.105"
+    },
+    "5b5a61eae908625e2dcfb5916c9bb9384cf5a128b1d308b5364f7a6a051693c0": {
+      "install_receipt_sha256": "37a2ad87a327c58f0484ea0a85c6dfccdbdb3bf442428ea1b571872888a7c8a1",
+      "installed_package_sha256": "4431fc7c4c8c775a0999433a987d82ce113fb1ab192e830a3b6c31cbacceda64",
+      "policy_files": {
+        "appstack_review.json": "81f0ab1b6a11c287a0d7e1edaa3e01883a6a16d9b7182ed93e25dada823a4fb6",
+        "curation_policy.json": "ce0c175491ae536ae9ca1eaa11ea9787eed63ff7c25c0625a905473f7fc66f7c",
+        "legacy_review.json": "8da7bcaa3f2413bbfc98fc28fcfb2f10bee76236c225a58ddd803c4f3d4efe81",
+        "vesctl_review.json": "fb9ebed5973ed3a74db21c23f5fec73e86f4dbb2f196eb01843e79e8887c0910"
+      },
+      "python_sha256": "5ebcd7993f0e40cb4b16e15d2c4c3c343ecad419966299b8e8f6f9e6a36bf779",
+      "version": "1.14.87"
+    },
+    "8073d6fd018290719a863f3430d70ae94e843602de6dc467ef75ea4c88524f79": {
+      "install_receipt_sha256": "da0401737a672bf1eaff5d6c5ed51cb33c0b02c0f404f92b68bbff81c6e0ff57",
+      "installed_package_sha256": "c08f0430025999764a403fcc9373c98876e050c5c53c4b1c9350d1298a7cb26f",
+      "policy_files": {
+        "appstack_review.json": "65edae480aa63d7b13d48846a1ccd491e2b69f8ed679d2406b1087a09c8d6546",
+        "curation_policy.json": "bfd283c17fba76af7219ca1be46a225e4cb85ac738cbab86313ff93d71348452",
+        "legacy_review.json": "b23bf9daaa6017346e8f195e9da669eb8fcd567affed215102d123e4999ab38f",
+        "vesctl_review.json": "ac1c8ae429736a4519b362064bc0f680bbb533b62f199775c25ce43a88b3f1f7"
+      },
+      "python_sha256": "5ebcd7993f0e40cb4b16e15d2c4c3c343ecad419966299b8e8f6f9e6a36bf779",
+      "version": "1.14.88"
+    },
+    "8de28d58810f9a4e8f12d46929a9f00eb353021016b888ddd988ca0fc890b70e": {
+      "install_receipt_sha256": "37a2ad87a327c58f0484ea0a85c6dfccdbdb3bf442428ea1b571872888a7c8a1",
+      "installed_package_sha256": "4431fc7c4c8c775a0999433a987d82ce113fb1ab192e830a3b6c31cbacceda64",
+      "policy_files": {
+        "appstack_review.json": "118a3637a83b9144b535f00906b54d7cb0cc569f7bc4fd44ed7f8fa0c78189f3",
+        "curation_policy.json": "75ad520162d14b20b6906a69cb345f5974db45071caa9c8ab87367613aaa8a7c",
+        "legacy_review.json": "05d687608d3f3aad7cb413a281b56f3cd43d743260424f2338a1b3edec5583bc",
+        "vesctl_review.json": "83489a958425ca62d806034a6fb62a624a9d2683a8099da4f8553c7234b13ce7"
+      },
+      "python_sha256": "5ebcd7993f0e40cb4b16e15d2c4c3c343ecad419966299b8e8f6f9e6a36bf779",
+      "version": "1.14.87"
+    },
+    "9fef5bcb4f58ba09de6a7e52d79e8811566b6405f0310ec78377a82e5a882a36": {
+      "install_receipt_sha256": "37a2ad87a327c58f0484ea0a85c6dfccdbdb3bf442428ea1b571872888a7c8a1",
+      "installed_package_sha256": "4431fc7c4c8c775a0999433a987d82ce113fb1ab192e830a3b6c31cbacceda64",
+      "policy_files": {
+        "appstack_review.json": "5775e61387d1f748b651fcd490dd4ccc1c7f4610315f5fb6149015119ceb32a1",
+        "curation_policy.json": "69edea0bb320db43e608cbd5429f79202e4c718af9ea1defb561cb640a6e3d4d",
+        "legacy_review.json": "d3137a34a277c2a09d198a29121343de155a53db1e8f8f7d095e556fc86cc009",
+        "vesctl_review.json": "4059f6e5c5bf89041856d767f3e243aca835378b8aa6f2e2af98a57e5267e509"
+      },
+      "python_sha256": "5ebcd7993f0e40cb4b16e15d2c4c3c343ecad419966299b8e8f6f9e6a36bf779",
+      "version": "1.14.87"
+    },
+    "a458f7611f0ed676b627f1a8cb953312fdf02762da9cbb2fe45fc172d2cc7036": {
+      "install_receipt_sha256": "37a2ad87a327c58f0484ea0a85c6dfccdbdb3bf442428ea1b571872888a7c8a1",
+      "installed_package_sha256": "4431fc7c4c8c775a0999433a987d82ce113fb1ab192e830a3b6c31cbacceda64",
+      "policy_files": {
+        "appstack_review.json": "118a3637a83b9144b535f00906b54d7cb0cc569f7bc4fd44ed7f8fa0c78189f3",
+        "curation_policy.json": "2255d8fd506af1cd5ece3b0f6b8bd9d991ad3aeef48dca6118e494b2908056cf",
+        "legacy_review.json": "05d687608d3f3aad7cb413a281b56f3cd43d743260424f2338a1b3edec5583bc",
+        "vesctl_review.json": "678946a8a297a4de30371674d5e2481e964f321a69bc2ef6f14256168329b138"
+      },
+      "python_sha256": "5ebcd7993f0e40cb4b16e15d2c4c3c343ecad419966299b8e8f6f9e6a36bf779",
+      "version": "1.14.87"
+    },
+    "e8395a8d65eb2f56c56d283c5efbfda39dfead4d680b54ca2740ffdbf3a394ec": {
+      "install_receipt_sha256": "da0401737a672bf1eaff5d6c5ed51cb33c0b02c0f404f92b68bbff81c6e0ff57",
+      "installed_package_sha256": "c08f0430025999764a403fcc9373c98876e050c5c53c4b1c9350d1298a7cb26f",
+      "policy_files": {
+        "appstack_review.json": "894bca06740fccff577b54f17530afbbfab4443b1d7da775c69e59c626421649",
+        "content_policy.json": "c1dc89a402b4cd5d42280050303c416f4c544a69c394cfdade8c353276e773f9",
+        "curation_policy.json": "5f4a4565c9032b93f911d39575c601fa55762bc47e0dfa7fe6e90b358fe785b0",
+        "legacy_review.json": "d232060d4870b709a0ca38721632f23d5542c4413f9fe795b13037f26a7d0178",
+        "vesctl_review.json": "6c07fee3d329541d8b820f258d206cd38efb323c6fb5cceeb942a6871815b036"
+      },
+      "python_sha256": "5ebcd7993f0e40cb4b16e15d2c4c3c343ecad419966299b8e8f6f9e6a36bf779",
+      "version": "1.14.88"
+    }
+  },
+  "records": {
+    "03f10aabc183e537fe513db7965eb866ce7c83ea64515938138f9e9939f9e36c": {
+      "api_policy_sha256": "638b5261033852dffa210a2d9cb8d804e6f635e9377fa14e249b1d861ab9490b",
+      "capture_inventory_sha256": "79b39eee119451bb8404399ccdce510b23a86f69904378e46d5f27ce0d270d3e",
+      "curation_policy_sha256": "f1d19c8ec714ec4271a3e5571f44a4253f07d4ca4792b3fa4913ddc44b1abcaa",
+      "identity": "community-f5-com:t/76323",
+      "journal_sha256": "78ffe2e05b0287c45553169dcbddf62d52f34b482ed5aab32afdfd3d10cd82c9",
+      "origin_inventory_sha256": "79b39eee119451bb8404399ccdce510b23a86f69904378e46d5f27ce0d270d3e",
+      "profile_sha256": "0f0959a17ffd6b09d4ecc25a9553070bad7772837a3fe20ad1027c13483f2008"
+    },
+    "2e1f26b9bf20403d1b03c7ea384df5f71b7d666f299a72b2d934c55ec38d16d2": {
+      "api_policy_sha256": "4ec401731fd4e6d6175d80298f346c712f2fc9f2d65937ff7f9391fc2ba397dd",
+      "capture_inventory_sha256": "23b70c3d1f4264f5dc43428eb50e92a2f2ad662d62894576283675de43441db6",
+      "curation_policy_sha256": "858065850536674ffd98ac60d146fee1d6210ec6bd86d5490ff3f05be165cac7",
+      "identity": "docs-cloud-f5-com:bot-defense/overview-advanced",
+      "no_edit_recipe_sha256": "91613e3b6ca88a16aaae40b5c55d87292ce621578b720c76a496d2a812d896fe",
+      "origin_inventory_sha256": "23b70c3d1f4264f5dc43428eb50e92a2f2ad662d62894576283675de43441db6"
+    },
+    "2ef4e452acad2fbb9fca389adac321416da8efdd0c29499356c97577ee3a05e0": {
+      "api_policy_sha256": "4ec401731fd4e6d6175d80298f346c712f2fc9f2d65937ff7f9391fc2ba397dd",
+      "capture_inventory_sha256": "d2a09f5a72d322058637e73c44a329d8dad56929c7f14c60ce783fe9d8dac354",
+      "curation_policy_sha256": "858065850536674ffd98ac60d146fee1d6210ec6bd86d5490ff3f05be165cac7",
+      "identity": "my-f5-com:K000153133",
+      "no_edit_recipe_sha256": "6edf5a8bd876a930fbbd8d9a4ade5e7d384e3678d4b8f7fffc3c2fbd0d51b48e",
+      "origin_inventory_sha256": "d2a09f5a72d322058637e73c44a329d8dad56929c7f14c60ce783fe9d8dac354"
+    },
+    "3f542bfc680b9f47f4df1a2505b3c379034e16e0599a0a5b824c536a2ed12378": {
+      "api_policy_sha256": "9602ea61a311c2eb23f2f9a946d361022e501575197cea4813c036fec668934a",
+      "capture_inventory_sha256": "23b70c3d1f4264f5dc43428eb50e92a2f2ad662d62894576283675de43441db6",
+      "curation_policy_sha256": "02db67276645f5a4487709ac96dd79497bcdf7a67cb12fd43ef07b6b552a8071",
+      "identity": "docs-cloud-f5-com:platform/reference/wingman-api-reference",
+      "journal_sha256": "5f83ac78533dd9f6170d538c22e61ef84b5d44b8e66bcfe213068e4c9dea9c3e",
+      "origin_inventory_sha256": "c2bdb3bc255110ad2e6e99b0c0aef9d5a16c9a01abc0f44a85fa96cd321cfba0",
+      "profile_sha256": "072453f0bb0b8845f4ad802df408b863fb0e1a5161879e1c5db20147eca0e74a"
+    },
+    "43a9e641939a88051e5870d8fc34348c07d82f069bc1a5e5bb8f9856c5863948": {
+      "api_policy_sha256": "4ec401731fd4e6d6175d80298f346c712f2fc9f2d65937ff7f9391fc2ba397dd",
+      "capture_inventory_sha256": "23b70c3d1f4264f5dc43428eb50e92a2f2ad662d62894576283675de43441db6",
+      "curation_policy_sha256": "aada262b253b13f19c3f3cc1771033a86b1ab93b4ea2faadb77114e2c51eaab9",
+      "identity": "docs-cloud-f5-com:distributed-apps/how-to/app-mgnt/container-registry",
+      "journal_sha256": "28630fb139ed7df219044aa641db2b4da190c4727b37362e72eb94b535e12666",
+      "origin_inventory_sha256": "c2bdb3bc255110ad2e6e99b0c0aef9d5a16c9a01abc0f44a85fa96cd321cfba0",
+      "profile_sha256": "8de28d58810f9a4e8f12d46929a9f00eb353021016b888ddd988ca0fc890b70e"
+    },
+    "454171390afe628dbf9a7f54259491647bc4379dff29fc646dbda5c89fa4d66a": {
+      "api_policy_sha256": "4ec401731fd4e6d6175d80298f346c712f2fc9f2d65937ff7f9391fc2ba397dd",
+      "capture_inventory_sha256": "79b39eee119451bb8404399ccdce510b23a86f69904378e46d5f27ce0d270d3e",
+      "curation_policy_sha256": "822bf84dd1840b769e951246e2092cadf50b56f517e57334405de7a0892ddec5",
+      "identity": "community-f5-com:t/76269",
+      "journal_sha256": "cdf6f14eafa49f1e4be1e46b584559b640743ccf905502d5daff546e3126c041",
+      "origin_inventory_sha256": "79b39eee119451bb8404399ccdce510b23a86f69904378e46d5f27ce0d270d3e",
+      "profile_sha256": "9fef5bcb4f58ba09de6a7e52d79e8811566b6405f0310ec78377a82e5a882a36"
+    },
+    "54c0eebcf82d03ae31953e55f12e4a42e97f182109bf696e6cb353728b71cdcb": {
+      "api_policy_sha256": "9602ea61a311c2eb23f2f9a946d361022e501575197cea4813c036fec668934a",
+      "capture_inventory_sha256": "23b70c3d1f4264f5dc43428eb50e92a2f2ad662d62894576283675de43441db6",
+      "curation_policy_sha256": "4f16df61847d7563324e665746966a38f5f587b5c4aa92ce59ddcf31f04336c2",
+      "identity": "docs-cloud-f5-com:multi-cloud-network-connect",
+      "no_edit_recipe_sha256": "2101611f46d20b12084b4ff24375fcde10072132ead1440f3ed4912958e71d0e",
+      "origin_inventory_sha256": "23b70c3d1f4264f5dc43428eb50e92a2f2ad662d62894576283675de43441db6"
+    },
+    "6d49104a42ff409d367c4e182614b72a28130fce89526b0275da46545989eb9b": {
+      "api_policy_sha256": "c1dc89a402b4cd5d42280050303c416f4c544a69c394cfdade8c353276e773f9",
+      "capture_inventory_sha256": "23b70c3d1f4264f5dc43428eb50e92a2f2ad662d62894576283675de43441db6",
+      "curation_policy_sha256": "adfb2406e8d20381dd106303b101ba6086d3d0fa0ce26e2c56211ebe0f8df20a",
+      "identity": "docs-cloud-f5-com:multi-cloud-network-connect/how-to/site-management/create-secure-mesh-site-v2",
+      "journal_sha256": "66eece8ff3133caf2c4ca090a5c289639e36259896e469c5032e69985a795396",
+      "origin_inventory_sha256": "c2bdb3bc255110ad2e6e99b0c0aef9d5a16c9a01abc0f44a85fa96cd321cfba0",
+      "profile_sha256": "e8395a8d65eb2f56c56d283c5efbfda39dfead4d680b54ca2740ffdbf3a394ec"
+    },
+    "8bcdc84ab354600afe1a229160e345b39434741fe59abbf11f61a360faffcc62": {
+      "api_policy_sha256": "9602ea61a311c2eb23f2f9a946d361022e501575197cea4813c036fec668934a",
+      "capture_inventory_sha256": "23b70c3d1f4264f5dc43428eb50e92a2f2ad662d62894576283675de43441db6",
+      "curation_policy_sha256": "4f16df61847d7563324e665746966a38f5f587b5c4aa92ce59ddcf31f04336c2",
+      "identity": "docs-cloud-f5-com:platform/concepts/system-overview",
+      "journal_sha256": "ec77486a134d358a96b76b005004a0098ab8ef2b1a20494bc87247c9d5f0d3a9",
+      "origin_inventory_sha256": "c2bdb3bc255110ad2e6e99b0c0aef9d5a16c9a01abc0f44a85fa96cd321cfba0",
+      "profile_sha256": "14cf84d8133ac7a602ff7d62149e43450410369a76ba104796f04cbfaf654458"
+    },
+    "9087a91cc68d6c68a20044cf8c396055580267b6f3138a6499f6ee9a62e5338d": {
+      "api_policy_sha256": "4ec401731fd4e6d6175d80298f346c712f2fc9f2d65937ff7f9391fc2ba397dd",
+      "capture_inventory_sha256": "23b70c3d1f4264f5dc43428eb50e92a2f2ad662d62894576283675de43441db6",
+      "curation_policy_sha256": "858065850536674ffd98ac60d146fee1d6210ec6bd86d5490ff3f05be165cac7",
+      "identity": "docs-cloud-f5-com:bot-defense/how-tos/device-intelligence",
+      "no_edit_recipe_sha256": "c93d9dc7b011668326949ef6d694372f600b4093beeb042abea892e23d0b0e02",
+      "origin_inventory_sha256": "23b70c3d1f4264f5dc43428eb50e92a2f2ad662d62894576283675de43441db6"
+    },
+    "a83a3b0fd674686e61bff387de096be508e9a052b5c374e9869afd8abb58e54c": {
+      "api_policy_sha256": "4ec401731fd4e6d6175d80298f346c712f2fc9f2d65937ff7f9391fc2ba397dd",
+      "capture_inventory_sha256": "d2a09f5a72d322058637e73c44a329d8dad56929c7f14c60ce783fe9d8dac354",
+      "curation_policy_sha256": "66f658196899909973b6d3a75c62d8ae4472f4912f5d7c65a414f4fc4c1c842e",
+      "identity": "my-f5-com:K000147794",
+      "journal_sha256": "3010fae8e6a57a27db2d0c061ca7b1d449cb435ad634f57cb80c4495f42b3806",
+      "origin_inventory_sha256": "d2a09f5a72d322058637e73c44a329d8dad56929c7f14c60ce783fe9d8dac354",
+      "profile_sha256": "5b5a61eae908625e2dcfb5916c9bb9384cf5a128b1d308b5364f7a6a051693c0"
+    },
+    "bda54fdd5936471058772634ad24655fe74f63b436a03bb90e0db4bae5aa48d9": {
+      "api_policy_sha256": "128d9dee8c254c80f1daf79019678cff78cfbe38136b2b573a218f7718dce6b3",
+      "capture_inventory_sha256": "23b70c3d1f4264f5dc43428eb50e92a2f2ad662d62894576283675de43441db6",
+      "curation_policy_sha256": "6814357b72f7affccfa3a35a7690ded304b0aaf8517e886b78e737ea2d8a2766",
+      "identity": "docs-cloud-f5-com:observability/how-tos/synthetic-monitoring/adv-http-syn-mon",
+      "journal_sha256": "6cc5aa1dd67dece3bdd9422db0621c6a72c1d58a6db26e2a60f2d7bff5d3f173",
+      "origin_inventory_sha256": "c2bdb3bc255110ad2e6e99b0c0aef9d5a16c9a01abc0f44a85fa96cd321cfba0",
+      "profile_sha256": "2aaca4faf2036a2be8e6e59cad6fbebd3529966deec0e11002ea7489dd57c9af",
+      "request_projection_sha256": "26d869be5c065347aceaa024b7f0ebf44c516b0fe64c0566adacbc0b31796549"
+    },
+    "c53977de8e349c1ebca46ba1946d4c9bd3b1372891b28d1aeb74d908effb4137": {
+      "api_policy_sha256": "4ec401731fd4e6d6175d80298f346c712f2fc9f2d65937ff7f9391fc2ba397dd",
+      "capture_inventory_sha256": "23b70c3d1f4264f5dc43428eb50e92a2f2ad662d62894576283675de43441db6",
+      "curation_policy_sha256": "17081e86036ded9df17d3eba75d2ada3e30af9783614d1a8902f53bac89686e9",
+      "identity": "docs-cloud-f5-com:multi-cloud-network-connect/reference/ce-site-size-ref",
+      "journal_sha256": "2df3798f2b86ed92c11c9f27a2ee597c397542ed189087998c402857abf3e310",
+      "origin_inventory_sha256": "c2bdb3bc255110ad2e6e99b0c0aef9d5a16c9a01abc0f44a85fa96cd321cfba0",
+      "profile_sha256": "a458f7611f0ed676b627f1a8cb953312fdf02762da9cbb2fe45fc172d2cc7036"
+    },
+    "d42591ad6b9ac20443327dc930634a55dad7d33acf19b45dfc8203a77fe932fc": {
+      "api_policy_sha256": "4ec401731fd4e6d6175d80298f346c712f2fc9f2d65937ff7f9391fc2ba397dd",
+      "capture_inventory_sha256": "23b70c3d1f4264f5dc43428eb50e92a2f2ad662d62894576283675de43441db6",
+      "curation_policy_sha256": "025ad41462f642d198599f93c445b1432c7e0fb78802888cd074772ef69aa26b",
+      "identity": "docs-cloud-f5-com:platform/reference/ce-ecosystem-support",
+      "journal_sha256": "1759a0d88961c40914106fe956da71639668755cf274a7c0fd6520892c9a2104",
+      "origin_inventory_sha256": "c2bdb3bc255110ad2e6e99b0c0aef9d5a16c9a01abc0f44a85fa96cd321cfba0",
+      "profile_sha256": "8073d6fd018290719a863f3430d70ae94e843602de6dc467ef75ea4c88524f79"
+    },
+    "d728a84f3b76d558a74e552ff82177a4ecb77974708ba1777fb2832363e6d391": {
+      "api_policy_sha256": "4ec401731fd4e6d6175d80298f346c712f2fc9f2d65937ff7f9391fc2ba397dd",
+      "capture_inventory_sha256": "23b70c3d1f4264f5dc43428eb50e92a2f2ad662d62894576283675de43441db6",
+      "curation_policy_sha256": "858065850536674ffd98ac60d146fee1d6210ec6bd86d5490ff3f05be165cac7",
+      "identity": "docs-cloud-f5-com:multi-cloud-network-connect/reference/proxy-ce-ref",
+      "no_edit_recipe_sha256": "5f678369c5171d133bec6cb24b9d70e727841032f0a0c3e4daf82298ab778046",
+      "origin_inventory_sha256": "23b70c3d1f4264f5dc43428eb50e92a2f2ad662d62894576283675de43441db6"
+    },
+    "ddd707b82bf813d16b3b03a737d00b01bfd6e4c94f22ed6dff2114b6c362547d": {
+      "api_policy_sha256": "9602ea61a311c2eb23f2f9a946d361022e501575197cea4813c036fec668934a",
+      "capture_inventory_sha256": "79b39eee119451bb8404399ccdce510b23a86f69904378e46d5f27ce0d270d3e",
+      "curation_policy_sha256": "86ea014d63162b5445dfa647c9f61857e140227c5ffdad8f16cdf9a394d48ec6",
+      "identity": "community-f5-com:t/75900",
+      "journal_sha256": "1baca10fe59332aab0435976f42b4dc6f78f85518bedc1f5f0632c822cefba79",
+      "origin_inventory_sha256": "6a8705c55d9feeeceee6fea43263f186855994fee4f030fc36ef658e6a6cd559",
+      "profile_sha256": "3fac381828b3407435672e042a56c2f4baf35e63d08bd3a500d9e8cf6d8fae83",
+      "request_projection_sha256": "66a9d45d9154d7c3572acb0a56d87fd52cc3ddba280eecf0d2712ebdc5434f67"
+    }
+  },
+  "schema_version": 1
+}
