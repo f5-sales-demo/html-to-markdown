@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import io
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
@@ -148,11 +151,47 @@ def _fitted_label(
     return True
 
 
+_HISTORICAL_LABELS: ContextVar[frozenset[tuple[str, tuple[int, ...], int]]] = ContextVar(
+    "exact_historical_privacy_labels", default=frozenset()
+)
+
+
+@contextmanager
+def historical_privacy_labels(
+    labels: frozenset[tuple[str, tuple[int, ...], int]],
+) -> Iterator[None]:
+    """Scope old approved label layouts to one sealed source replay."""
+    token = _HISTORICAL_LABELS.set(labels)
+    try:
+        yield
+    finally:
+        _HISTORICAL_LABELS.reset(token)
+
+
 def draw_label(draw: Any, label: dict[str, Any]) -> None:
     """Draw a reviewed synthetic label only when it fits its cleared area."""
     text, size = label["text"], label["size"]
-    if not isinstance(text, str) or not text.isascii():
+    if not isinstance(text, str):
         raise ValueError("invalid synthetic label text")
+    historical = _HISTORICAL_LABELS.get()
+    approved = bool(
+        historical
+        and isinstance(size, int)
+        and (text, tuple(label["rectangle"]), size) in historical
+    )
+    if approved and text.isascii() and text.count("\n") == 1 and label.get("style") is None:
+        left, top, right, bottom = label["rectangle"]
+        middle = (top + bottom) // 2
+        for line, start, end in zip(text.split("\n"), (top, middle), (middle, bottom), strict=True):
+            draw_label(draw, {**label, "text": line, "rectangle": [left, start, right, end]})
+        return
+    if not text.isascii() and not (approved and text.endswith("…") and text[:-1].isascii()):
+        raise ValueError("invalid synthetic label text")
+    _draw_label(draw, label, text)
+
+
+def _draw_label(draw: Any, label: dict[str, Any], text: str) -> None:
+    size = label["size"]
     if any(ord(character) < 32 for character in text):
         raise ValueError("invalid synthetic label control character")
     if not isinstance(size, int) or isinstance(size, bool) or not 6 <= size <= 72:
