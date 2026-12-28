@@ -28,7 +28,7 @@ def registered(monkeypatch, tmp_path):
     selected = {
         "identity": identity,
         "curation_policy_sha256": "c" * 64,
-        "api_policy_sha256": "a" * 64,
+        "content_policy_sha256": "a" * 64,
         "capture_inventory_sha256": sha256(inventory.read_bytes()).hexdigest(),
     }
     registry = {"records": {digest: selected}}

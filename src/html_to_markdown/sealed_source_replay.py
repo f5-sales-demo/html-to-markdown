@@ -339,7 +339,7 @@ def replay_sealed_history(
         or saved["item"]["identity"] != selected["identity"]
         or _hash(record) != digest
         or binding["curation_policy_sha256"] != selected["curation_policy_sha256"]
-        or binding["api_policy_sha256"] != selected["api_policy_sha256"]
+        or binding["api_policy_sha256"] != selected["content_policy_sha256"]
     ):
         raise ValueError("registered historical replay scope does not match sealed source")
     origin = _origin_capture(capture, saved, selected)
@@ -370,7 +370,7 @@ def replay_sealed_history(
                 str(record),
                 profile["version"],
                 selected["curation_policy_sha256"],
-                selected["api_policy_sha256"],
+                selected["content_policy_sha256"],
                 projection,
             ],
             env={
