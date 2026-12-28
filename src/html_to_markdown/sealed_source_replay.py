@@ -6,7 +6,7 @@ import json
 import os
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404
 from functools import cache
 from hashlib import file_digest, sha256
 from pathlib import Path
@@ -356,8 +356,9 @@ def replay_sealed_history(
         if _hash(path) != expected:
             raise ValueError("historical validation projection changed")
         projection = str(path)
+    # The interpreter, script and all replay inputs are pinned before launching.
     try:
-        subprocess.run(
+        subprocess.run(  # nosec B603
             [
                 str(executable),
                 "-I",
@@ -378,6 +379,8 @@ def replay_sealed_history(
                 "PATH": os.defpath,
                 "HTML_TO_MARKDOWN_POLICY_STATE": str(output / "no-active-policy"),
             },
+            stdin=subprocess.DEVNULL,
+            shell=False,
             check=True,
             capture_output=True,
         )
